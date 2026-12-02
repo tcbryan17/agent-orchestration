@@ -1,6 +1,6 @@
 # 0005. Run history storage and database access (Phase 6)
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-02)
 - **Date:** 2026-11-26
 
 ## Context
@@ -41,14 +41,24 @@ GDPR also applies. Events can hold personal data: director names from filings, a
   - Cons: latency and wasted queries.
 
 ## Decision
-- **Database access: psycopg 3 + raw SQL + numbered `.sql` migrations.** Chosen by the owner on 2026-11-26.
-- **Event table shape and SSE feed: still open.** Claude recommends one append-only `events` table, with personal data kept out of chained fields, and an in-process queue for SSE with polling by `seq` for reconnects. To be settled when Phase 6 starts.
+*Written by Claude at the owner's request (2026-12-02); owner to review.*
+
+- **Database access: psycopg 3 + raw SQL + numbered `.sql` migrations.** Chosen by the owner on 2026-11-26. A pooled connection (`psycopg_pool`) per call, a small migration runner in `db/migrate.py`.
+- **Event table shape: one append-only `events` table** (`migrations/0001_events.sql`) with typed columns, a `JSONB` payload, `NUMERIC` cost, and the per-run hash chain stored in `prev_hash` and `hash`. Primary key `(run_id, seq)`. The app's database role gets `SELECT` and `INSERT` only. A separate retention role gets `DELETE`.
+- **SSE feed: an in-process fan-out plus resume from the store.** Events go to the store and to a `RunBroker` (one `asyncio.Queue` per open connection). A reconnecting client sends `Last-Event-ID` (the `seq`), and the server replays from the store, then goes live. It subscribes before it reads the store and drops duplicates by `seq`, so nothing is lost in the gap.
+- **Retention:** whole runs are deleted by `scripts/purge_runs.py` after `RETENTION_DAYS` (default 30, a `TODO(human) RETENTION` marker).
 
 ## Why
-*Owner to write: the reasoning, and what we trade away.*
+- **One table, no `runs` row.** The log is the source of truth (C6), so run state is derived from it and cannot disagree with it. A second mutable table would need to be kept in sync, and its updates would break the "insert only" rule that the grants enforce.
+- **The database enforces append-only.** With no `UPDATE` or `DELETE` grant on the app role, a bug or an injected agent cannot rewrite history. The hash chain then only has to defend against someone with owner access, which is the threat it is good at.
+- **Each run is its own chain.** Erasing a run (retention or a GDPR Art. 17 request) removes a complete chain and breaks no other. Deleting needs a different role, so the app can never do it by accident.
+- **`NUMERIC` and canonical hashing.** A float column would change a cost and break the chain on read-back. A test stores events, reads them out of Postgres and re-verifies the chain.
+- **In-process queues, resume from the store.** One always-on machine is the deployment plan, so a queue per connection is the simplest thing that works, and the store makes reconnects exact (no polling loop, no `LISTEN/NOTIFY`). The stream closes once the run is finished or waiting for a person and its worker has stopped; the approval answer is a new request and a new stream.
+- **Trade-offs accepted.** Live streaming, rate limits and the daily spend cap are in process memory, so they work only on a single machine and reset on restart. Erasure needs the retention role and its own job. Task text is stored in the log until it is purged.
 
 ## Consequences
-*Owner to write.* To note:
-- The run history needs a retention job for GDPR.
-- A database role that can't `UPDATE` or `DELETE` is a concrete control for the controls map.
-- Revisit the in-process queue if the deploy runs more than one machine.
+- The deploy must run exactly one machine (see the hosting ADR, 0006, when written). With two, a viewer could connect to a machine that is not running the run and see only the stored part. Move to `LISTEN/NOTIFY` or a shared broker before scaling out.
+- Nothing in the app can delete: retention is a separate scheduled job with its own database URL (`RETENTION_DATABASE_URL`). This is a concrete control for the controls map once the deployment exists.
+- Adding a column means a new numbered migration, and a column that is part of the event must also join the canonical hash (`audit.canonical_bytes`, version bump).
+- A resumed run (after approval) is rebuilt from its stored events and continues the same chain.
+- Revisit if runs get large (events are read whole to build state), or if a second machine is needed.
