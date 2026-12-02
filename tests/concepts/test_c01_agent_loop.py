@@ -215,7 +215,7 @@ def test_crashing_dispatcher_becomes_an_error_result() -> None:
 
     block = tool_results(client.requests[1].messages[-1])[0]
     assert block["is_error"] is True
-    assert block["content"] == "tool crashed: RuntimeError"
+    assert "tool crashed: RuntimeError" in block["content"]
 
 
 def test_message_events_carry_the_agents_text() -> None:
@@ -245,3 +245,14 @@ def test_event_tree_parents() -> None:
             assert parent.type is EventType.MODEL_CALL
         elif e.type is EventType.TOOL_RESULT:
             assert parent.type is EventType.TOOL_CALL
+
+
+def test_tool_results_are_wrapped_as_untrusted_data_but_events_keep_the_raw_text() -> None:
+    client = ScriptedClient([tool_call("calculator", {}), text_reply("ok")])
+    rec = Recorder()
+    run(client, rec)
+
+    content = tool_results(client.requests[1].messages[-1])[0]["content"]
+    assert content.startswith('<tool_result tool="calculator" status="ok"')
+    raw = next(e for e in rec.events if e.type is EventType.TOOL_RESULT)
+    assert raw.text == "calculator ok"

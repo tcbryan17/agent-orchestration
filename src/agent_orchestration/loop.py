@@ -20,6 +20,7 @@ from agent_orchestration.llm import MessagesClient
 from agent_orchestration.pricing import cost_from_usage
 from agent_orchestration.recorder import Recorder
 from agent_orchestration.tools.base import ToolDispatcher, ToolOutcome
+from agent_orchestration.tools.untrusted import wrap_result
 
 
 @dataclass(frozen=True)
@@ -202,7 +203,7 @@ def run_agent(
                 result_block: dict[str, Any] = {
                     "type": "tool_result",
                     "tool_use_id": block.id,
-                    "content": outcome.content,
+                    "content": wrap_result(outcome, tool_name=block.name),
                 }
                 if outcome.is_error:
                     result_block["is_error"] = True

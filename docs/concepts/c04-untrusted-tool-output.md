@@ -1,8 +1,8 @@
 # C04. Untrusted tool output
 
 - **Stub:** `src/agent_orchestration/tools/untrusted.py: wrap_result` (Phase 3)
-- **Status:** not started
-- **You type this.** Claude does not write it.
+- **Status:** implemented by Claude at the owner's request (2026-12-02)
+- Claude wrote this at the owner's request (2026-12-02); the interview questions are still yours to answer.
 
 ## The question
 
@@ -29,11 +29,19 @@ These are the options Claude has found. The list is not exhaustive and none is r
 
 ## What the tests check
 
-`tests/concepts/test_c04_untrusted_tool_output.py`. These tests check invariants that any option must keep. They do not care which option you pick. They are skipped for now. When you have written the code, delete the `pytestmark` line at the top of the file to switch them on.
+`tests/concepts/test_c04_untrusted_tool_output.py`. These tests check invariants that any option must keep. They do not care which option you pick. They run now. Further tests check the wrapper format and that an injected closing tag cannot end the block.
 
 Invariants: the output still contains the original content; injected text is not returned bare; error outcomes stay recognisable.
 
 Add one test of your own for the choice you made.
+
+## What was chosen
+
+Layered: numbers-only tools (option B) plus spotlighting (option A) in `wrap_result`.
+
+- The EDGAR tool returns parsed numbers, never filing prose, so little hostile text or personal data (directors' names) reaches the model. The wrapper adds a `<tool_result tool=... status=ok|error trust="untrusted-data">` block and a reminder line. Any `<tool_result` or `</tool_result` inside the content has its `<` escaped, so injected text cannot close the block early. Errors get `status="error"` and an `ERROR:` first line.
+- Why layered: spotlighting alone is only partial protection, and numbers-only alone leaves nothing for later tools that return text.
+- Trades away: no quarantined model (option C), which costs an extra call per result. Revisit it for Companies House text. The event log keeps the raw tool text (provenance searches it); only the model sees the wrapped text.
 
 ## Questions an interviewer might ask
 

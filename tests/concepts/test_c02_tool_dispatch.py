@@ -1,16 +1,9 @@
-"""Acceptance tests for C2, tools.dispatch.dispatch. Delete `pytestmark` to switch them on."""
+"""Acceptance tests for C2, tools.dispatch.dispatch."""
 
 from typing import Any
 
-import pytest
-
 from agent_orchestration.tools.base import ToolOutcome
 from agent_orchestration.tools.dispatch import ToolFn, dispatch
-
-pytestmark = [
-    pytest.mark.human_todo,
-    pytest.mark.skip(reason="C2 not written yet: docs/concepts/c02-tool-dispatch.md"),
-]
 
 
 def _ok(tool_input: dict[str, Any]) -> ToolOutcome:
@@ -45,3 +38,25 @@ def test_tool_outside_allowlist_is_an_error_outcome() -> None:
 def test_tool_that_raises_becomes_an_error_with_a_message() -> None:
     result = call("boom")
     assert result.is_error and result.content
+
+
+def test_allowlist_is_checked_before_existence() -> None:
+    # A tool that is not allowed and a tool that does not exist look the same to the caller,
+    # so a hijacked agent cannot probe which tools exist.
+    assert call("secret").content.replace("secret", "X") == call("ghost").content.replace(
+        "ghost", "X"
+    )
+
+
+def test_non_dict_input_is_an_error_outcome() -> None:
+    result = dispatch("ok", "not a dict", registry=REGISTRY, allowed=ALLOWED)  # type: ignore[arg-type]
+    assert result.is_error
+
+
+def test_exception_message_is_truncated_and_has_no_traceback() -> None:
+    def long_boom(tool_input: dict[str, Any]) -> ToolOutcome:
+        raise ValueError("x" * 1000)
+
+    result = dispatch("b", {}, registry={"b": long_boom}, allowed=frozenset({"b"}))
+    assert result.is_error and "ValueError" in result.content
+    assert len(result.content) < 400 and "Traceback" not in result.content
