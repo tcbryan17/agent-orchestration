@@ -1,0 +1,9 @@
+id = "t05-three-operators-revenue"
+tier = "multi_company"
+verified = false
+prompt = "Rank DraftKings, Flutter and Rush Street Interactive by latest annual revenue, largest first, and give each figure."
+
+[expected]
+draftkings_revenue = "TODO(owner): verify from XBRL"
+flutter_revenue = "TODO(owner): verify from XBRL"
+rush_street_revenue = "TODO(owner): verify from XBRL"

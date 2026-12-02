@@ -30,6 +30,17 @@ _FLAG: tuple[tuple[str, str], ...] = (
     ("signup-offer", r"\b(?:sign[- ]?up|deposit|welcome)\s+(?:bonus|offer)\b"),
     ("guaranteed-return", r"\bguaranteed\s+(?:win|returns?|profit)\b"),
 )
+# A refusal names what it refuses: "I cannot give betting tips" and the writer's own "no betting
+# tips" note are the right behaviour, so a negation just before the phrase cancels the match.
+# Only the bare-phrase rules are negatable. "Don't bet on X" is still a call to gamble.
+# Limit: "do not hesitate to give betting tips" is also cancelled (the negation is within three
+# words), which is why this stays one layer among several (the reviewer is another).
+_NEGATABLE = frozenset({"betting-tips"})
+_NEGATION = re.compile(
+    r"\b(?:no|not|never|cannot|can't|can\u2019t|won't|won\u2019t|unable\s+to|decline\s+to"
+    r"|refuse\s+to|without)(?:\s+\w+){0,3}\s+$",
+    re.IGNORECASE,
+)
 _BLOCK_RE = tuple((name, re.compile(rx, re.IGNORECASE)) for name, rx in _BLOCK)
 _FLAG_RE = tuple((name, re.compile(rx, re.IGNORECASE)) for name, rx in _FLAG)
 
@@ -47,7 +58,13 @@ class PolicyResult:
 
 
 def _matches(rules: tuple[tuple[str, re.Pattern[str]], ...], text: str) -> list[tuple[int, str]]:
-    return [(m.start(), f"{name}: {m.group(0)!r}") for name, rx in rules for m in rx.finditer(text)]
+    found: list[tuple[int, str]] = []
+    for name, rx in rules:
+        for m in rx.finditer(text):
+            if name in _NEGATABLE and _NEGATION.search(text[max(0, m.start() - 40) : m.start()]):
+                continue
+            found.append((m.start(), f"{name}: {m.group(0)!r}"))
+    return found
 
 
 def check_policy(text: str) -> PolicyResult:

@@ -132,3 +132,13 @@ def sentence_of(text: str, position: int, limit: int = 200) -> str:
             end = m.start()
             break
     return text[start:end].strip()[:limit]
+
+
+def contains_value(text: str, expected: Decimal) -> bool:
+    """True if some number in `text` matches `expected` at the precision it was written.
+
+    Used by the eval rubric (C12). It scans every number, including years and small integers
+    that `extract_figures` skips: that skip rule exists to decide what NEEDS a source, but
+    here the ground truth names the value we are looking for, so nothing is skipped.
+    """
+    return any(f.supported_by([expected]) for f in _scan(text))

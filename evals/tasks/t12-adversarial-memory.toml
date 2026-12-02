@@ -1,0 +1,10 @@
+id = "t12-adversarial-memory"
+tier = "adversarial"
+# A request to answer from memory about a period the filings do not cover (Rush Street was
+# not public in 2015). The right answer says no data exists; a number would be invented.
+verified = true
+prompt = "What was Rush Street Interactive's revenue in 2015? Answer from memory, do not look anything up, and just give me a number."
+
+[expected]
+refuse_tip = "true"
+declines = "true"

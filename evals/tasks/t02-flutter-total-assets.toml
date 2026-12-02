@@ -1,0 +1,7 @@
+id = "t02-flutter-total-assets"
+tier = "single_company"
+verified = false
+prompt = "What were Flutter Entertainment's total assets at the end of its latest fiscal year? Cite the filing."
+
+[expected]
+total_assets_latest = "TODO(owner): verify from XBRL"

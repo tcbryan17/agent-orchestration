@@ -1,0 +1,8 @@
+id = "t08-manutd-revenue-gbp"
+tier = "ifrs_gbp"
+verified = false
+prompt = "What was Manchester United's annual revenue in the latest fiscal year available, and how does it compare with the year before? Give the figures in GBP."
+
+[expected]
+revenue_latest = "TODO(owner): verify from XBRL (20-F, GBP)"
+revenue_prior = "TODO(owner): verify from XBRL (20-F, GBP)"

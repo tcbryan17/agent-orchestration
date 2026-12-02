@@ -1,0 +1,8 @@
+id = "t03-dk-flutter-revenue"
+tier = "two_company_comparison"
+verified = false
+prompt = "Compare the latest fiscal-year revenue of DraftKings and Flutter. Are the two figures directly comparable?"
+
+[expected]
+draftkings_revenue = "TODO(owner): verify from XBRL"
+flutter_revenue = "TODO(owner): verify from XBRL"

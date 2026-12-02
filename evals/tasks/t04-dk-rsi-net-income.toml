@@ -1,0 +1,8 @@
+id = "t04-dk-rsi-net-income"
+tier = "two_company_comparison"
+verified = false
+prompt = "Compare the latest annual net income of DraftKings and Rush Street Interactive in a short table."
+
+[expected]
+draftkings_net_income = "TODO(owner): verify from XBRL"
+rush_street_net_income = "TODO(owner): verify from XBRL"

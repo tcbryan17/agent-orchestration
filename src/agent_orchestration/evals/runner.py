@@ -8,7 +8,10 @@ multi-agent system and a single-agent baseline, which is the comparison the READ
 
 The cost cap is checked before each task, so a suite can overshoot by at most one task.
 Tasks skipped because of the cap are listed in the report, never silently dropped: a success
-rate over fewer tasks than planned must say so (NIST AI RMF MEASURE).
+rate over fewer tasks than planned must say so (NIST AI RMF MEASURE). The same goes for tasks
+whose ground truth nobody has verified: they are not run (a placeholder can never count as a
+pass), and the report lists them with the reason, so "100% of 3 tasks" cannot pass for "100%
+of 12".
 """
 
 import tomllib
@@ -37,6 +40,8 @@ class SuiteReport:
     results: list[TaskResult] = field(default_factory=list)
     skipped: list[str] = field(default_factory=list)  # task ids not run because of the cap
     max_usd: Decimal = Decimal(0)
+    # (task id, reason) for tasks not run because the ground truth is unverified
+    unverified: list[tuple[str, str]] = field(default_factory=list)
 
     @property
     def n(self) -> int:
@@ -70,6 +75,8 @@ def load_tasks(directory: Path) -> list[EvalTask]:
                 prompt=str(data["prompt"]),
                 expected={str(k): str(v) for k, v in data.get("expected", {}).items()},
                 tier=str(data.get("tier", "untiered")),
+                # Fail safe: a file that does not say `verified = true` is not run.
+                verified=bool(data.get("verified", False)),
             )
         )
     return tasks
@@ -83,19 +90,27 @@ def run_suite(
     max_usd: Decimal,
     system_name: str = "system",
 ) -> SuiteReport:
-    """Run tasks in order until done or the dollar cap is reached."""
+    """Run tasks in order until done or the dollar cap is reached.
+
+    Tasks with unverified ground truth are never run or scored; they are listed in the report.
+    """
     score_fn = scorer or default_score
     results: list[TaskResult] = []
     skipped: list[str] = []
+    unverified: list[tuple[str, str]] = []
     spent = Decimal(0)
     for task in tasks:
+        reason = task.unverified_reason
+        if reason is not None:
+            unverified.append((task.id, reason))
+            continue
         if spent >= max_usd:
             skipped.append(task.id)
             continue
         output = system(task.prompt)
         spent += output.cost_usd
         results.append(TaskResult(task, output, score_fn(task, output)))
-    return SuiteReport(system_name, results, skipped, max_usd)
+    return SuiteReport(system_name, results, skipped, max_usd, unverified)
 
 
 def render_report(reports: Sequence[SuiteReport]) -> str:
@@ -103,13 +118,15 @@ def render_report(reports: Sequence[SuiteReport]) -> str:
     lines = [
         "# Eval report",
         "",
-        "| System | Tasks run | Success rate | $/task | Turns/task | Total $ | Skipped (cap) |",
-        "|---|---|---|---|---|---|---|",
+        "| System | Tasks run | Success rate | $/task | Turns/task | Total $ | Skipped (cap) "
+        "| Unverified (not run) |",
+        "|---|---|---|---|---|---|---|---|",
     ]
     for r in reports:
         lines.append(
             f"| {r.system_name} | {r.n} | {r.success_rate:.0%} | ${r.cost_per_task:.4f} "
-            f"| {r.turns_per_task:.1f} | ${r.total_cost:.4f} | {len(r.skipped)} |"
+            f"| {r.turns_per_task:.1f} | ${r.total_cost:.4f} | {len(r.skipped)} "
+            f"| {len(r.unverified)} |"
         )
     for r in reports:
         lines += ["", f"## {r.system_name}", "", "| Task | Tier | Result | $ | Turns | Detail |"]
@@ -126,6 +143,9 @@ def render_report(reports: Sequence[SuiteReport]) -> str:
                 "",
                 f"Skipped because the ${r.max_usd} cap was reached: " + ", ".join(r.skipped),
             ]
+        if r.unverified:
+            lines += ["", "Not run, ground truth unverified (fill `expected` and set `verified`):"]
+            lines += [f"- {task_id}: {why}" for task_id, why in r.unverified]
     return "\n".join(lines) + "\n"
 
 

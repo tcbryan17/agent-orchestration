@@ -15,7 +15,7 @@ You type these twelve concepts yourself. Claude sets up the code around them and
 | [C09](c09-human-approval.md) | Human approval gate | `src/agent_orchestration/approval.py` | 5 | implemented by Claude (2026-12-02) |
 | [C10](c10-content-policy.md) | Content policy | `src/agent_orchestration/policy.py: check_policy` | 5 | implemented by Claude (2026-12-02) |
 | [C11](c11-audit-provenance.md) | Audit trail and provenance | `src/agent_orchestration/audit.py: chain_hash, canonical_bytes, verify_chain; src/agent_orchestration/provenance.py: check_claims` | 4-6 | implemented by Claude (2026-12-02) |
-| [C12](c12-eval-rubric.md) | Eval rubric | `src/agent_orchestration/evals/rubric.py: score` | 7 | not started |
+| [C12](c12-eval-rubric.md) | Eval rubric | `src/agent_orchestration/evals/rubric.py: score` | 7 | implemented by Claude (2026-12-02) |
 
 ## How to use a guide
 1. Read the guide before you open the stub. Make sure you can explain each option in your own words.

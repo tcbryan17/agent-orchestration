@@ -9,6 +9,11 @@ on:
         description: "Hard dollar cap for the whole suite"
         default: "2"
         required: true
+      system:
+        description: "Which system to run: multi, baseline or both"
+        type: choice
+        options: [both, multi, baseline]
+        default: both
 
 permissions:
   contents: read
@@ -22,7 +27,14 @@ jobs:
         with:
           enable-cache: true
       - run: uv sync --locked
-      - run: uv run python scripts/run_eval.py --max-usd "$MAX_USD"
+      # Real calls, real money: ANTHROPIC_API_KEY is a repository secret and MAX_USD is the cap
+      # for the whole command (split between the systems). SEC_USER_AGENT is a project alias,
+      # not a secret, but it is contact info, so it also lives in the secrets store.
+      - run: uv run python scripts/run_eval.py --system "$SYSTEM" --max-usd "$MAX_USD"
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
           MAX_USD: ${{ inputs.max_usd }}
+          SYSTEM: ${{ inputs.system }}
+      # Show the report on the run's summary page (no extra action needed).
+      - run: cat evals/reports/*.md >> "$GITHUB_STEP_SUMMARY"
