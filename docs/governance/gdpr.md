@@ -31,7 +31,7 @@
 ## Retention
 | Data | Retention period | Reason | Deletion method |
 |---|---|---|---|
-| (example) Run events for public demo | to decide | | |
+| Run events (including visitors' task text) for the public demo | 30 days by default (`RETENTION_DAYS`; `TODO(human) RETENTION`) | Storage limitation, Art. 5(1)(e): the demo only needs recent runs | `scripts/purge_runs.py` deletes whole runs older than the period, using a separate database role (the app role has no `DELETE`, ADR 0005). Each run is its own hash chain, so deleting it breaks no other. Task text is never written to application logs. |
 
 ## Data subject rights procedure
 *Write the steps you would follow if someone asks. Include who answers, the deadline (one month under both regimes; confirm), and how you verify identity.*

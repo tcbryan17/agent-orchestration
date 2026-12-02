@@ -160,3 +160,40 @@ def resolve_approval(
     return ApprovalDecision(
         request_id=request.request_id, approved=approved, approver=name, note=note
     )
+
+
+def request_from_events(events: list[Event], request_id: UUID) -> ApprovalRequest:
+    """Rebuild an `ApprovalRequest` from a stored log (resume after a restart, Phase 6).
+
+    The request event stores only the SHA-256 of the deliverable, not the text. The text is the
+    `report` input of the `finish` call that the request event hangs off, so it is found there
+    and re-hashed: if the two disagree the log was altered, and we refuse rather than approve
+    unknown text. Raises `ApprovalError` when the request, the call or the match is missing.
+    """
+    asked = next(
+        (
+            e
+            for e in events
+            if e.type is EventType.APPROVAL
+            and e.payload.get("request_id") == str(request_id)
+            and e.payload.get("status") == "requested"
+        ),
+        None,
+    )
+    if asked is None:
+        raise ApprovalError(f"no approval request {request_id} in this run")
+    call = next((e for e in events if e.event_id == asked.parent_id), None)
+    report = call.payload.get("input", {}).get("report") if call else None
+    if not isinstance(report, str):
+        raise ApprovalError(f"approval request {request_id} has no deliverable in the log")
+    if hashlib.sha256(report.encode("utf-8")).hexdigest() != asked.payload.get(
+        "deliverable_sha256"
+    ):
+        raise ApprovalError(f"approval request {request_id}: deliverable does not match its hash")
+    return ApprovalRequest(
+        request_id=request_id,
+        run_id=asked.run_id,
+        deliverable=report,
+        reason=str(asked.payload.get("reason", "")),
+        expires_at=datetime.fromisoformat(str(asked.payload["expires_at"])),
+    )
