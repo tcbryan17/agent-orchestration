@@ -43,6 +43,22 @@ class Recorder:
         self._sinks.append(self._memory)
         self._next_seq = 0
 
+    @classmethod
+    def from_events(
+        cls, run_id: UUID, events: Iterable[Event], sinks: Iterable[EventSink] = ()
+    ) -> "Recorder":
+        """Rebuild a recorder for a run that already has events (resume after a restart).
+
+        The stored events seed the in-memory log and the next `seq` continues after the last
+        one. They are NOT sent to `sinks` again: the sinks (the database, the live stream)
+        saw them the first time, and replaying them would duplicate rows.
+        """
+        recorder = cls(run_id=run_id, sinks=sinks)
+        ordered = sorted(events, key=lambda e: e.seq)
+        recorder._memory.events.extend(ordered)
+        recorder._next_seq = ordered[-1].seq + 1 if ordered else 0
+        return recorder
+
     @property
     def events(self) -> list[Event]:
         """Every event emitted so far, in order. A copy: the log itself is append-only."""

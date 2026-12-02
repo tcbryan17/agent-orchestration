@@ -1,0 +1,28 @@
+# Local development services. Start with `docker compose up -d --wait`, stop with
+# `docker compose down` (data is kept in the pgdata volume; `down -v` wipes it).
+# A container is a small isolated process started from an image; this one runs Postgres.
+
+services:
+  db:
+    # Official Postgres 18, pinned to a minor version so upgrades are a deliberate change.
+    image: postgres:18.3
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-agents}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-agents-dev-only}
+      POSTGRES_DB: ${POSTGRES_DB:-agents}
+    ports:
+      # host:container. 127.0.0.1 means only this machine can connect. Port 5435 avoids the
+      # sibling projects (5433 doc-rag, 5434 gateway) and a Homebrew Postgres on 5432.
+      - "127.0.0.1:${POSTGRES_PORT:-5435}:5432"
+    volumes:
+      # Postgres 18 images expect the mount at /var/lib/postgresql (not .../data).
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      # Lets `docker compose up --wait` know when the database accepts connections.
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pgdata:

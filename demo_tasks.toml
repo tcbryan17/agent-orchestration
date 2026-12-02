@@ -1,0 +1,17 @@
+# Preset demo tasks: anyone may start these with {"task_id": "..."} (no token). Free-text
+# tasks need the allowlist token. Keep each task short and answerable from SEC XBRL numbers.
+
+[[task]]
+id = "draftkings-revenue"
+title = "DraftKings revenue"
+task = "Summarise DraftKings' annual revenue for the last three fiscal years, and say how fast it grew."
+
+[[task]]
+id = "operators-compare"
+title = "Compare two operators"
+task = "Compare the latest annual revenue and net income of DraftKings and Rush Street Interactive in a short table, with a plain-language note on what the figures do not tell us."
+
+[[task]]
+id = "manchester-united"
+title = "Manchester United revenue"
+task = "What was Manchester United's annual revenue in the latest fiscal year available, and how does it compare with the year before? Give the figures in GBP."
