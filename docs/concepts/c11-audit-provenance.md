@@ -1,8 +1,8 @@
 # C11. Audit trail and provenance
 
 - **Stub:** `src/agent_orchestration/audit.py: chain_hash, canonical_bytes, verify_chain; src/agent_orchestration/provenance.py: check_claims` (Phase 4-6)
-- **Status:** not started
-- **You type this.** Claude does not write it.
+- **Status:** audit chain implemented by Claude at the owner's request (2026-12-02); provenance (`check_claims`) arrives in Phase 5
+- Claude wrote this at the owner's request (2026-12-02); the interview questions are still yours to answer.
 
 ## The question
 
@@ -35,7 +35,7 @@ These are the options Claude has found. The list is not exhaustive and none is r
 
 ## What the tests check
 
-`tests/concepts/test_c11_audit_provenance.py`. These tests check invariants that any option must keep. They do not care which option you pick. They are skipped for now. When you have written the code, delete the `pytestmark` line at the top of the file to switch them on.
+`tests/concepts/test_c11_audit_provenance.py`. These tests check invariants that any option must keep. They do not care which option you pick. They run now. Further tests check the chosen option.
 
 `tests/concepts/test_c11_audit_provenance.py` checks, for any option you pick:
 
@@ -51,6 +51,13 @@ These are the options Claude has found. The list is not exhaustive and none is r
 
 
 Add one test of your own for the choice you made.
+
+## What was chosen
+
+Audit (Phase 4): canonical JSON (sorted keys, no whitespace, Decimal as exact text, UTC timestamps with microseconds) hashed in a plain hash chain: `sha256(domain prefix + prev_hash + newline + bytes)`. `find_break` returns the index of the first bad entry; `verify_chain` is `find_break(...) is None`. An empty chain verifies.
+
+- Erasure: each run has its own chain starting at GENESIS, so deleting a whole run (retention or an Art. 17 request) breaks nothing else. Personal data stays out of events by design, because the EDGAR tool returns numbers only. The visitor's task text is the one place it can enter, and it is covered by run-level retention.
+- Trades away: no inclusion proofs (Merkle) and no proof of who wrote an entry (signatures). Someone who rewrites a whole chain from the first event still verifies, so the latest hash should be kept where the writer cannot change it.
 
 ## Questions an interviewer might ask
 

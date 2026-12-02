@@ -1,8 +1,8 @@
 # C05. Supervisor handoff
 
 - **Stub:** `src/agent_orchestration/supervisor.py: delegate` (Phase 4)
-- **Status:** not started
-- **You type this.** Claude does not write it.
+- **Status:** implemented by Claude at the owner's request (2026-12-02)
+- Claude wrote this at the owner's request (2026-12-02); the interview questions are still yours to answer.
 
 ## The question
 
@@ -30,7 +30,7 @@ These are the options Claude has found. The list is not exhaustive and none is r
 
 ## What the tests check
 
-`tests/concepts/test_c05_supervisor_handoff.py`. These tests check invariants that any option must keep. They do not care which option you pick. They are skipped for now. When you have written the code, delete the `pytestmark` line at the top of the file to switch them on.
+`tests/concepts/test_c05_supervisor_handoff.py`. These tests check invariants that any option must keep. They do not care which option you pick. They run now. Further tests check the chosen option.
 
 `tests/concepts/test_c05_supervisor_handoff.py` checks, for any option you pick:
 
@@ -40,6 +40,14 @@ These are the options Claude has found. The list is not exhaustive and none is r
 
 
 Add one test of your own for the choice you made.
+
+## What was chosen
+
+Sees: the brief plus earlier results as artifacts, by value (option B). Returns: a structured `WorkerResult` with the text and the ids of the worker's successful tool-result events (option C).
+
+- A worker starts a fresh conversation, so an instruction injected into one worker's data cannot read the supervisor's history. Artifacts are copied in so a small model does not re-type numbers. The source ids let provenance (C11) trace every figure.
+- The budget is run-wide, not sliced: every agent checks the same cap against the whole run's events.
+- Trades away: the supervisor must write complete briefs, and artifacts cost tokens each time they are attached.
 
 ## Questions an interviewer might ask
 

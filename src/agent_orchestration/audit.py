@@ -6,17 +6,37 @@ anyone who re-computes the chain. It proves integrity, not truth: a chain over f
 is still false.
 
 Boilerplate here: `AuditEntry` and `AuditChainSink`, which plugs into the recorder like any
-other sink. The three functions that decide what is hashed and how are C11 and are yours.
+other sink. The functions that decide what is hashed and how are C11 (implemented by Claude at
+the owner's request, 2026-12-02).
+
+Erasure (GDPR Art. 17): every run has its OWN chain, starting at GENESIS. Deleting a whole run
+(retention, or an erasure request) deletes a complete chain and leaves every other chain
+valid, so immutability and erasure do not collide. Personal data is kept out of events by
+design (the EDGAR tool returns numbers only); the one place it can enter is the visitor's task
+text, which is covered by run-level retention.
 """
 
+import hashlib
+import json
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import UTC, datetime
+from decimal import Decimal
+from enum import Enum
+from typing import Any
+from uuid import UUID
 
-from agent_orchestration.events import Event
+from agent_orchestration.events import Event, TokenUsage
 
 # The "previous hash" of the first entry. Any fixed value works; what matters is that it is
 # a constant everyone agrees on, so a verifier knows where the chain starts.
 GENESIS = "0" * 64
+
+# A domain-separation prefix: these hashes can never be confused with a hash of the same bytes
+# made for some other purpose or by a future, different encoding (bump "v1" if it changes).
+_DOMAIN = b"agent-orchestration/audit/v1\n"
+_HEX64 = re.compile(r"[0-9a-f]{64}")
 
 
 @dataclass(frozen=True)
@@ -39,60 +59,96 @@ class AuditChainSink:
         self.entries.append(AuditEntry(event, prev, chain_hash(prev, event)))
 
 
+def _canon(value: Any) -> Any:
+    """Convert a value to something `json.dumps` writes identically on every machine.
+
+    Each type has exactly one text form: UUID as its string, datetimes as UTC ISO-8601 with
+    microseconds and a "Z", Decimal as exact text (never float, so money keeps its digits),
+    enums as their value, TokenUsage as a dict. Dicts and lists are converted recursively.
+    """
+    if isinstance(value, UUID):
+        return str(value)
+    if isinstance(value, datetime):
+        return value.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+    if isinstance(value, Decimal):
+        # str(), not a normalised form: "0.0010" and "0.001" differ on purpose. The record is
+        # the record, and the recorder never rewrites a cost after it is emitted.
+        return str(value)
+    if isinstance(value, Enum):
+        return value.value
+    if isinstance(value, TokenUsage):
+        return _canon(value.model_dump())
+    if isinstance(value, dict):
+        return {str(k): _canon(v) for k, v in value.items()}
+    if isinstance(value, list | tuple):
+        return [_canon(v) for v in value]
+    return value
+
+
 def canonical_bytes(event: Event) -> bytes:
-    """TODO(human) C11: turn an event into bytes that are always identical for the same event.
+    """The one exact byte sequence for an event (C11, option A: canonical JSON).
 
-    Hashing needs one exact byte sequence per event. JSON can write the same data many ways
-    (key order, spacing, how a Decimal or datetime is printed), and any difference changes
-    the hash.
+    Sorted keys, no extra whitespace, UTF-8, and one fixed text form per type (see `_canon`).
+    Every event field is covered, so editing any of them changes the hash. Floats inside
+    payloads (tool inputs) are fine: Python writes the same float the same way each time.
 
-      A. Canonical JSON: sorted keys, no extra whitespace, Decimal written as text (never
-         float), timestamps in one fixed format. Readable, easy to verify in another
-         language; you must define each type's text form.
-      B. A custom binary or length-prefixed encoding: unambiguous; harder to read and to
-         verify by hand.
-
-    Also decide which fields are covered. GDPR Art. 17 (erasure) collides with immutability:
-    if the chain covers personal data, deleting it breaks the chain. Options: keep personal
-    data out of chained fields (hash a pointer; the data sits in a deletable table);
-    crypto-shredding (encrypt it, destroy the key); or redact before hashing (the chain
-    proves the redacted record, not the original).
+    Why canonical JSON: it is readable and a verifier in another language can reproduce it
+    from this description. Rejected: a custom binary encoding (unambiguous, but harder to
+    explain and to check by hand). Erasure: nothing personal is stored in chained fields by
+    design (numbers-only tools), and each run has its own chain, so deleting a run never
+    breaks another run's chain. Rejected: crypto-shredding and redact-before-hash, which add
+    key management or lose detail for a problem this design avoids.
 
     Guide: docs/concepts/c11-audit-provenance.md
     Governance: EU AI Act Art. 12-style logs; ISO/IEC 42001 event logging; GDPR Art. 17.
     """
-    raise NotImplementedError("C11: see docs/concepts/c11-audit-provenance.md")
+    data = _canon(event.model_dump(mode="python"))
+    return json.dumps(data, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode(
+        "utf-8"
+    )
 
 
 def chain_hash(prev_hash: str, event: Event) -> str:
-    """TODO(human) C11: the hash that links `event` to everything before it.
+    """The hash linking `event` to everything before it (C11, option A: a hash chain).
 
-    Combine `prev_hash` and `canonical_bytes(event)` with a cryptographic hash (SHA-256 is
-    in the standard library). Decide how they are joined so two different (prev, event) pairs
-    can never produce the same input bytes (for example a separator or length prefix).
+    sha256(domain prefix + prev_hash + newline + canonical bytes). `prev_hash` must be 64
+    lowercase hex characters (ValueError otherwise), so the join is unambiguous: a fixed-width
+    field followed by a separator cannot be re-split into a different (prev, event) pair.
 
-    Which structure?
-
-      A. A hash chain: simple, one pass to verify; proving one entry exists means sending
-         the whole chain.
-      B. A Merkle tree: a short proof for any single entry; more code, more moving parts.
-      C. Signed entries (a key signs each hash): proves WHO wrote it, not just that it is
-         unchanged; needs key storage and rotation.
+    Why a plain chain: one pass verifies it, which is enough for a single-writer log.
+    Rejected for now: a Merkle tree (short inclusion proofs, more machinery than a demo needs)
+    and signed entries (prove WHO wrote it; the natural next step if logs leave our control).
 
     Guide: docs/concepts/c11-audit-provenance.md
     Governance: EU AI Act Art. 12-style logs; ISO/IEC 42001 event logging.
     """
-    raise NotImplementedError("C11: see docs/concepts/c11-audit-provenance.md")
+    if not _HEX64.fullmatch(prev_hash):
+        raise ValueError("prev_hash must be 64 lowercase hex characters")
+    payload = _DOMAIN + prev_hash.encode("ascii") + b"\n" + canonical_bytes(event)
+    return hashlib.sha256(payload).hexdigest()
+
+
+def find_break(entries: Sequence[AuditEntry]) -> int | None:
+    """The index of the first bad entry, or None if the chain is intact (C11).
+
+    Recomputes every hash from the entries' events (the stored `hash` is never trusted) and
+    checks each `prev_hash` against the entry before it (GENESIS for the first). Reporting
+    WHERE it broke is more useful than a bare False: an auditor knows which events to doubt.
+    """
+    prev = GENESIS
+    for index, entry in enumerate(entries):
+        if entry.prev_hash != prev or entry.hash != chain_hash(prev, entry.event):
+            return index
+        prev = entry.hash
+    return None
 
 
 def verify_chain(entries: Sequence[AuditEntry]) -> bool:
-    """TODO(human) C11: return True only if the chain is intact from GENESIS to the end.
+    """True only if the chain is intact from GENESIS to the end (C11).
 
-    Recompute every hash from the entries' events (never trust the stored `hash`), and check
-    that each entry's `prev_hash` is the one before it. Decide what an empty chain returns,
-    and whether to report WHERE it broke (more useful) or only that it broke.
-
-    Guide: docs/concepts/c11-audit-provenance.md
-    Governance: EU AI Act Art. 12-style logs; ISO/IEC 42001 event logging.
+    An empty chain is True: there is nothing to contradict. (Whether an empty log is
+    acceptable for a run that should have events is the caller's question.) Note what this
+    does not prove: someone who rewrites the whole chain from the first event produces a
+    chain that verifies, so keep the latest hash somewhere the writer cannot change.
     """
-    raise NotImplementedError("C11: see docs/concepts/c11-audit-provenance.md")
+    return find_break(entries) is None

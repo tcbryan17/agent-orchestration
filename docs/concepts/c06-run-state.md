@@ -1,8 +1,8 @@
 # C06. Run state
 
 - **Stub:** `src/agent_orchestration/state.py: RunState` (Phase 4)
-- **Status:** not started
-- **You type this.** Claude does not write it.
+- **Status:** implemented by Claude at the owner's request (2026-12-02)
+- Claude wrote this at the owner's request (2026-12-02); the interview questions are still yours to answer.
 
 ## The question
 
@@ -28,7 +28,7 @@ These are the options Claude has found. The list is not exhaustive and none is r
 
 ## What the tests check
 
-`tests/concepts/test_c06_run_state.py`. These tests check invariants that any option must keep. They do not care which option you pick. They are skipped for now. When you have written the code, delete the `pytestmark` line at the top of the file to switch them on.
+`tests/concepts/test_c06_run_state.py`. These tests check invariants that any option must keep. They do not care which option you pick. They run now. Further tests check the chosen option.
 
 `tests/concepts/test_c06_run_state.py` checks, for any option you pick:
 
@@ -39,6 +39,13 @@ These are the options Claude has found. The list is not exhaustive and none is r
 
 
 Add one test of your own for the choice you made.
+
+## What was chosen
+
+Event sourcing (option A), with artifacts passed by value.
+
+- `RunState.from_events` sorts by `seq` and stores the events. Status, spend, workers run, the last verdict, the pending approval and the final report are read-only properties computed from them, so state cannot disagree with the log, and a run awaiting approval can resume after a restart from its events alone.
+- Trades away: each read is a pass over the log. That is cheap at a few hundred events a run. A mutable state object would be faster but could drift from the audit trail.
 
 ## Questions an interviewer might ask
 
