@@ -1,6 +1,6 @@
 """Acceptance tests for C11: audit-chain functions and provenance.check_claims.
 
-The audit tests run (implemented). The two provenance tests stay skipped until Phase 5.
+Both the audit tests and the provenance tests run (implemented).
 Invariants for any encoding or chain structure: the
 same event hashes identically twice, Decimal values are stable, changing any covered field
 changes the hash, and a tampered or removed event makes verification fail.
@@ -140,16 +140,12 @@ def test_each_run_has_its_own_chain_so_deleting_one_leaves_the_other_valid(
     assert verify_chain(run_b)
 
 
-@pytest.mark.human_todo
-@pytest.mark.skip(reason="C11 provenance is written in Phase 5")
 def test_check_claims_flags_a_figure_with_no_source(make_event: MakeEvent) -> None:
     events = [make_event(0, type=EventType.TOOL_RESULT, text="Revenues: 4,000,000,000 USD")]
     unsupported = check_claims("Revenue was $9.9bn.", events)
     assert unsupported
 
 
-@pytest.mark.human_todo
-@pytest.mark.skip(reason="C11 provenance is written in Phase 5")
 def test_check_claims_accepts_a_sourced_figure(make_event: MakeEvent) -> None:
     events = [make_event(0, type=EventType.TOOL_RESULT, text="Revenues: 4,000,000,000 USD")]
     assert check_claims("Revenue was 4,000,000,000 USD.", events) == []

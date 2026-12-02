@@ -14,7 +14,7 @@ from agent_orchestration.manifest import build_manifest
 from agent_orchestration.prompts import load_prompt
 from agent_orchestration.supervisor import supervisor_tools
 
-DRAFTED = ("researcher", "analyst", "writer")  # supervisor and reviewer prompts are the owner's
+DRAFTED = ("supervisor", "researcher", "analyst", "writer", "reviewer")
 
 
 def test_five_agents_with_the_readme_tools() -> None:
@@ -42,8 +42,9 @@ def test_drafted_prompts_exist_and_forbid_betting_tips(name: str) -> None:
 
 
 @pytest.mark.parametrize("name", ["supervisor", "reviewer"])
-def test_owner_prompts_are_templates_with_a_todo(name: str) -> None:
-    assert "TODO(human)" in load_prompt(SPECS[name].prompt_file).text
+def test_supervisor_and_reviewer_prompts_carry_the_prompts_marker(name: str) -> None:
+    # Drafted now, but the owner tunes them with evals: the marker says so.
+    assert "TODO(human) PROMPTS" in load_prompt(SPECS[name].prompt_file).text
 
 
 def test_prompt_hash_is_of_the_file_bytes(tmp_path: Path) -> None:

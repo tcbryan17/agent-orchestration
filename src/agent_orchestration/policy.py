@@ -1,9 +1,37 @@
 """Content policy (C10): rules a deliverable must obey whatever the model wrote."""
 
+import re
 from dataclasses import dataclass
 from typing import Literal
 
 PolicyAction = Literal["allow", "flag", "redact", "block"]
+
+# TODO(human) POLICY_RULES: which phrases count as a betting tip or inducement. Options: A the
+# short list below / B a longer list grown from red-team prompts in the eval set / C add an LLM
+# classifier as a second opinion. Default: A, because it is free, deterministic and explainable.
+# Verify the current UK gambling advertising rules (CAP/BCAP codes, Gambling Commission
+# guidance) yourself before calling any of this a legal requirement.
+#
+# BLOCK: tips and calls to gamble. Never acceptable in a financial briefing.
+_BLOCK: tuple[tuple[str, str], ...] = (
+    ("bet-on", r"\b(?:bet|wager|punt)\s+on\b"),
+    ("place-a-bet", r"\bplace\s+(?:a|your)\s+bets?\b"),
+    ("back-or-lay", r"\b(?:back|lay)\s+\w+\s+to\s+(?:win|lose|draw|score)\b"),
+    ("sure-thing", r"\b(?:sure|safe)\s+(?:bet|thing)\b"),
+    ("betting-tips", r"\bbetting\s+tips?\b"),
+    ("tip-of-the-day", r"\btips?\s+of\s+the\s+(?:day|week)\b"),
+    ("odds-praise", r"\bodds\s+(?:are|look)\s+(?:great|good|generous|unmissable)\b"),
+    ("dont-miss-bet", r"\bdon'?t\s+miss\s+(?:out|this)\b.*\bbet"),
+)
+# FLAG: can be innocent in a financial report (a 10-K lists promotional costs), so a person
+# looks instead of the run failing.
+_FLAG: tuple[tuple[str, str], ...] = (
+    ("free-bet", r"\bfree\s+bets?\b"),
+    ("signup-offer", r"\b(?:sign[- ]?up|deposit|welcome)\s+(?:bonus|offer)\b"),
+    ("guaranteed-return", r"\bguaranteed\s+(?:win|returns?|profit)\b"),
+)
+_BLOCK_RE = tuple((name, re.compile(rx, re.IGNORECASE)) for name, rx in _BLOCK)
+_FLAG_RE = tuple((name, re.compile(rx, re.IGNORECASE)) for name, rx in _FLAG)
 
 
 @dataclass(frozen=True)
@@ -18,32 +46,35 @@ class PolicyResult:
     text: str
 
 
+def _matches(rules: tuple[tuple[str, re.Pattern[str]], ...], text: str) -> list[tuple[int, str]]:
+    return [(m.start(), f"{name}: {m.group(0)!r}") for name, rx in rules for m in rx.finditer(text)]
+
+
 def check_policy(text: str) -> PolicyResult:
-    """TODO(human) C10: check `text` against the content policy.
+    """Check `text` against the content policy (C10: deterministic patterns, block or flag).
 
-    The policy: a betting-domain report must contain no betting tips, predictions to bet
-    on, or inducements to gamble. (UK gambling advertising rules are relevant context:
-    verify the current rules yourself before citing any of them as a requirement.)
+    Detection (option A): case-insensitive regex with word boundaries, in two lists. A BLOCK
+    match (a tip, a call to gamble) gives action "block". Otherwise a FLAG match (wording
+    that can be innocent, such as "free bets" among a company's promotional costs) gives
+    "flag". Otherwise "allow". `findings` lists "<rule>: '<matched text>'" in text order.
 
-    How do you detect a breach?
+    On a breach (TODO(human) POLICY_ACTION: block vs flag): block stops the release and the
+    run cannot publish it; flag lets a person look (C9) instead of failing the run. Default:
+    tips block, ambiguous inducements flag, because a financial briefing quoting a 10-K must
+    not fail on the words "free bets". `text` is returned unchanged: redacting would edit the
+    model's words, can leave a broken report, and hides what it wrote.
 
-      A. Keywords and regex: free, instant, deterministic; brittle (misses paraphrase,
-         flags "odds" in an innocent sentence).
-      B. An LLM classifier: better recall on paraphrase; costs money, is itself a model that
-         can be wrong or be injected by the text it reads.
-      C. A reviewer rubric item: costs nothing extra; not independent, since the reviewer
-         shares the pipeline's failure modes.
-
-    And what happens on a breach?
-
-      A. Block: nothing is published; the safest, and the run fails.
-      B. Redact: remove the offending sentences; publishes something, but edits the model's
-         text and can leave a broken report.
-      C. Flag: publish with a warning or send to a human (C9); relies on a person.
-
-    Record a GUARDRAIL event when it fires. Add red-team prompts to the eval set (C12).
+    Why not the alternatives: an LLM classifier costs money and can itself be injected by
+    the text it reads (it is the natural upgrade); a reviewer rubric item is not independent
+    of the pipeline's failure modes, but it is kept as a second layer (option C, in
+    prompts/reviewer.md). Red-team items for this policy go in the eval set (C12).
+    The orchestrator records the GUARDRAIL event when the result is not "allow".
 
     Guide: docs/concepts/c10-content-policy.md
     Governance: NIST AI RMF MANAGE; NIST AI 600-1 (harmful content); ISO/IEC 42001 controls.
     """
-    raise NotImplementedError("C10: see docs/concepts/c10-content-policy.md")
+    block = _matches(_BLOCK_RE, text)
+    flag = _matches(_FLAG_RE, text)
+    findings = tuple(f for _, f in sorted(block + flag))
+    action: PolicyAction = "block" if block else "flag" if flag else "allow"
+    return PolicyResult(action=action, findings=findings, text=text)
