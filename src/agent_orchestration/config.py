@@ -55,6 +55,10 @@ class Settings(BaseSettings):
     # Default: 30 days, because the demo only needs recent runs and task text may hold personal
     # data (storage limitation, GDPR Art. 5(1)(e)). Purge with scripts/purge_runs.py.
     retention_days: int = 30
+    # Where the prompt files and the preset tasks live. The defaults find them in a source
+    # checkout; the container image installs the package into a virtualenv, so the Dockerfile
+    # sets PROMPTS_DIR and DEMO_TASKS_PATH to where it copied them.
+    prompts_dir: Path = Path(__file__).resolve().parents[2] / "prompts"
     demo_tasks_path: Path = Path(__file__).resolve().parents[2] / "demo_tasks.toml"
     edgar_cache_dir: Path = Path(".cache/edgar")
 

@@ -7,10 +7,10 @@
 
 | Data category | Purpose | Lawful basis | Retention | Where stored |
 |---|---|---|---|---|
-| Director data from filings (names, pay) | Financial analysis of public companies | Art. 6(1)(f) legitimate interests (to confirm) | to decide | EDGAR fixtures in repo (example); model prompts at the provider |
-| Visitor task text | Run the task the visitor asked for | Art. 6(1)(f) (to confirm) | to decide | Run events in Postgres |
-| IP addresses for rate limiting | Prevent abuse and cost overruns | Art. 6(1)(f) (to confirm) | to decide (short) | Rate limiter memory or host logs |
-| Run events and audit log | Trace and audit runs | Art. 6(1)(f) (to confirm) | to decide | Postgres |
+| Director data from filings (names, pay) | Financial analysis of public companies | Art. 6(1)(f) legitimate interests (to confirm) | Not collected: the EDGAR tool returns parsed numbers only, so no filing prose reaches the model or the logs | Nowhere by design |
+| Visitor task text | Run the task the visitor asked for | Art. 6(1)(f) (to confirm) | 30 days by default (`TODO(human) RETENTION`) | Run events in Postgres; sent to Anthropic in prompts; never written to application logs |
+| IP addresses for rate limiting | Prevent abuse and cost overruns | Art. 6(1)(f) (to confirm) | In process memory for one hour; lost on restart. The host's own request logs may keep them: to check at deployment | Rate limiter memory; host logs (to check) |
+| Run events and audit log | Trace and audit runs | Art. 6(1)(f) (to confirm) | 30 days by default, whole runs at a time | Postgres (or memory when no database is configured) |
 | Eval reports | Measure quality | Art. 6(1)(f) (to confirm) | to decide | Repo / CI artifacts |
 
 ## Legitimate interests assessment
@@ -23,10 +23,11 @@
 **Balancing.** What would a person reasonably expect? What is the effect on them? What safeguards reduce it?
 
 ## Data minimisation notes
-- **C2:** which tools return personal data, and can they return less?
-- **C4:** should director names and pay reach the model at all? Extract only the figures needed.
-- **C5:** what is passed between agents, and does it include personal data?
-- **C11:** keep personal data out of chained fields (see the erasure tension below).
+- **C2:** the EDGAR tool takes an enum company and metric and returns numbers and filing references only; no tool returns names or pay.
+- **C4:** filing prose never reaches the model (parsed numbers only), which also keeps directors' names out. Results that do reach it are wrapped and marked as data.
+- **C5:** only the brief and the named earlier results cross between agents, by value. A worker never sees the supervisor's history.
+- **C11:** events hold task text and tool numbers; each run has its own chain so erasing it breaks nothing else (see below).
+- **Approvals:** the approver's name is recorded in the run (a personal-data field for the owner). Free text from allowlisted visitors is the one input that can carry personal data.
 
 ## Retention
 | Data | Retention period | Reason | Deletion method |
@@ -52,7 +53,7 @@
 
 | Screening question | Answer | Date |
 |---|---|---|
-| Large-scale processing of personal data? | to fill | |
+| Large-scale processing of personal data? | Likely no: public company numbers, small demo traffic | to confirm |
 | Special category data? | to fill | |
 | Automated decisions with legal effect on people? | to fill | |
 

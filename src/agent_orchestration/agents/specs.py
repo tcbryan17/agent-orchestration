@@ -19,7 +19,7 @@ from pathlib import Path
 
 from agent_orchestration.config import settings
 
-PROMPTS_DIR = Path(__file__).resolve().parents[3] / "prompts"
+PROMPTS_DIR = settings.prompts_dir
 
 # The one-line upgrade point from ADR 0002. Empty means everyone uses the default model.
 MODEL_OVERRIDES: dict[str, str] = {}

@@ -1,6 +1,6 @@
 # Concept guides
 
-You type these twelve concepts yourself. Claude sets up the code around them and leaves a stub with a `TODO(human)`. Each guide lays out the options, what the tests check, and the questions an interviewer is likely to ask. The guides do not pick an option. You pick, then you write the code.
+These are the twelve concepts of the project. By default you type them yourself and Claude only sets up the code around them. On 2026-12-02 you asked Claude to build everything and leave only what you would likely change, so all twelve are now implemented. Each guide keeps its options table and interview questions and has a "What was chosen" section. The interview answers are still yours to write, and the places where your judgement matters are marked `TODO(human)` (list at the bottom).
 
 | Concept | Title | Stub location | Phase | Status |
 |---|---|---|---|---|
@@ -18,11 +18,36 @@ You type these twelve concepts yourself. Claude sets up the code around them and
 | [C12](c12-eval-rubric.md) | Eval rubric | `src/agent_orchestration/evals/rubric.py: score` | 7 | implemented by Claude (2026-12-02) |
 
 ## How to use a guide
-1. Read the guide before you open the stub. Make sure you can explain each option in your own words.
-2. Choose an option. If the guide says the choice is architectural, write an ADR first (see `docs/decisions/README.md`).
-3. Type the code in the stub. Ask Claude to explain anything you do not follow.
-4. Open the matching `tests/concepts/test_cNN_*.py` and delete the `pytestmark` line. Run `uv run pytest tests/concepts`. The tests check invariants only, so passing does not prove your choice is a good one.
-5. Update the status in the table above and the stub's docstring.
-6. Fill in the matching rows in `docs/governance/controls-map.md` with real evidence, and only then change a status from planned.
+1. Read the guide and the "What was chosen" section. Make sure you can explain each option, and why Claude's pick beat the others, in your own words.
+2. If you disagree, change the code and write an ADR (see `docs/decisions/README.md`); never edit an accepted record.
+3. Run `uv run pytest tests/concepts`. The tests check invariants and the chosen option, so passing does not prove the choice is right for you.
+4. Write your own answers to the interview questions at the bottom of the guide.
+5. Keep `docs/governance/controls-map.md` honest: a row says "implemented" only where code and tests exist.
 
-Every concept has its acceptance tests in `tests/concepts/`, skipped until you switch them on.
+Every concept has its tests in `tests/concepts/`, all switched on.
+
+## Left for the owner
+Everything below is a default that works. Change it only if you disagree. Each marker is a non-blocking comment `TODO(human) <ID>: <decision>. Options: ... Default: ...`. Find them all with `grep -rn "TODO(human)" src prompts .env.example fly.toml docs`.
+
+| Marker | Where | The decision | Default shipped |
+|---|---|---|---|
+| `LIMITS` | `src/agent_orchestration/guardrails.py:23` | Risk per run: turns, dollars, revisions | 30 model calls, $0.50, 2 revisions |
+| `MAX_TOKENS` | `src/agent_orchestration/loop.py:86` | What to do when an answer is cut off | fail loudly |
+| `POLICY_RULES` | `src/agent_orchestration/policy.py:9` | Which phrases count as a tip or inducement (check the current UK gambling advertising rules yourself) | the short regex lists |
+| `POLICY_ACTION` | `src/agent_orchestration/policy.py:78` | Block versus flag | tips block, inducements flag |
+| `MAX_REVISIONS_OUTCOME` | `src/agent_orchestration/reviewer.py:195` | What happens at the revision cap | escalate to a person |
+| `APPROVAL_TTL` | `src/agent_orchestration/approval.py:20` | How long an approval request waits | 7 days |
+| `APPROVAL_POINTS` | `src/agent_orchestration/approval.py:69` | Where a person must sign off | before publishing, and on escalation |
+| `PROMPTS` | `prompts/supervisor.md:1`, `prompts/reviewer.md:1` | Tune the prompts with eval evidence | the drafted prompts |
+| `RETENTION` | `src/agent_orchestration/config.py:54`, `.env.example:36` | Days of run history kept | 30 |
+| `RATE_LIMITS` | `src/agent_orchestration/config.py:44`, `.env.example:31` | Runs per hour per IP, dollars per day | 5 an hour, $5 a day |
+| `JUDGE` | `src/agent_orchestration/evals/rubric.py:24` | Add a calibrated LLM judge for quality and citation | none; numbers and policy only |
+| `HOSTING` | `docs/decisions/0006-public-demo-hosting.md:29`, `fly.toml:2` | Accept or replace the hosting proposal | Fly.io + Neon recommended |
+
+Also yours, with no marker in code:
+- **Eval ground truth.** Verify the values in `evals/tasks/t01` to `t08` against SEC filings and set `verified = true` (`evals/README.md`). t01 holds numbers from the synthetic test fixture; replace them with live filing values. Check the behaviour rules of t09 to t12.
+- **The first live run and the recording.** `uv run python scripts/record_run.py` (a few cents), then copy `replay/sample-run.json` to the portfolio site and update the site.
+- **Deployment.** Accept ADR 0006, then follow `docs/deployment.md`. The Dockerfile has not been built yet.
+- **ADR 0005's Why.** Claude wrote the Why and Consequences sections; review them.
+- **Governance review.** Rate the risk register, check every "to verify" clause number, and review the drafted system card.
+- **Interview answers** at the bottom of each concept guide (C1 to C12).

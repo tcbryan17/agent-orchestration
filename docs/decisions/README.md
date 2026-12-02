@@ -11,6 +11,7 @@ A record is never edited after the fact. If a decision changes, write a new reco
 | [0003](0003-public-repo-and-branch-rules.md) | Public repo, PR-only `main` enforced by a GitHub ruleset | Accepted |
 | [0004](0004-demo-task-and-data-sources.md) | Football finance analyst: SEC XBRL live + human-verified club dataset | Accepted |
 | [0005](0005-run-history-storage.md) | Run history storage, database access and SSE feed (Phase 6) | Accepted |
+| [0006](0006-public-demo-hosting.md) | Hosting for the public demo: Fly.io + Neon recommended | Proposed |
 
 ## Template
 

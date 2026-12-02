@@ -1,0 +1,50 @@
+# TEMPLATE. Fly.io configuration for the API. Hosting is a Proposed decision (ADR 0006,
+# TODO(human) HOSTING); until it is accepted this file is a starting point, not a commitment.
+# The pattern matches the sibling project multimodal-doc-rag (its ADR 0021 and 0023).
+#
+# Deploy with `flyctl deploy --app <your-app-name>`. The app name is left out on purpose, so
+# this file works for whichever app the owner creates. Secrets (DATABASE_URL, ANTHROPIC_API_KEY,
+# SEC_USER_AGENT, RUN_API_TOKEN, ADMIN_TOKEN) go in with `flyctl secrets set`, never here.
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  PORT = "8000"
+  # One platform proxy (Fly's edge) sits in front of the app. Confirm after the first deploy
+  # that POST /runs rate-limits per visitor, not for everyone at once (docs/deployment.md).
+  TRUSTED_PROXY_HOPS = "1"
+  CORS_ORIGINS = "https://tcbryan17.github.io"
+  API_DOCS = "false"
+
+[http_service]
+  internal_port = 8000
+  force_https = true
+  # The rate limits, the daily spend cap and the live-stream broker live in process memory
+  # (ADR 0005), so a restart forgets them and a second machine would not share them. Fly
+  # normally stops idle machines, which would hand an abuser a fresh daily cap after every idle
+  # period. Keep exactly one machine running at all times. The Anthropic key's own spend limit
+  # is the hard backstop.
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+
+  # The proxy holds back requests beyond these. An open SSE stream counts as a request for as
+  # long as it is open, so the limit is a little higher than the database pool needs.
+  [http_service.concurrency]
+    type = "requests"
+    soft_limit = 8
+    hard_limit = 16
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/health"
+    interval = "30s"
+    timeout = "3s"
+    grace_period = "10s"
+
+# One small machine is enough for a demo. Do NOT scale beyond one machine without moving the
+# rate limiter, spend cap and broker to a shared store (ratelimit.py, api.py RunBroker).
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"

@@ -9,6 +9,7 @@ A supervisor agent breaks a business task into steps and delegates to specialist
 
 ## How we work together
 - **The owner types the core concepts.** That means the agent loop and `stop_reason` handling, tool schemas and dispatch, supervisor handoff and the context boundary, the reviewer loop and how it terminates, turn and dollar guardrails, cost from `usage`, the event schema, and the eval rubric. For these, Claude sets up the surrounding code, leaves a single `TODO(human)`, explains the trade-offs, and waits. Claude does not write them.
+  - **Exception, 2026-12-02:** the owner asked Claude to build all the remaining phases and to leave only the items they would likely change. So Claude implemented C1 to C12 with the best-practice option and left `TODO(human)` markers where the owner's judgement matters. The interview answers in each concept guide are still the owner's. Any concept change after that goes back to the default rule above.
 - **Claude writes boilerplate**: project config, CI, FastAPI/SSE plumbing, DB models, Docker, fakes for tests, export scripts.
 - **Small choices: just decide** and mention the choice in one line. **Architectural choices: ask** with options and a recommendation, then record the decision in `docs/decisions/` (never edit an accepted record; supersede it).
 - Explain *why* something works, not just *what* it does.
@@ -32,6 +33,12 @@ uv sync                         # install deps into .venv
 uv run pre-commit install       # one-time: lint/format/mypy + no-commit-to-main before each commit
 uv run pytest                   # tests (live tests skipped)
 uv run pytest -m live           # real API calls; costs money, owner runs explicitly
+docker compose up -d --wait     # local Postgres 18 on localhost:5435 (needs Docker running)
+uv run python -m agent_orchestration.db.migrate   # apply migrations to DATABASE_URL
+uv run uvicorn agent_orchestration.api:app --reload   # the API (in-memory store without DATABASE_URL)
+uv run python scripts/run_eval.py --dry-run     # list the 12 eval tasks; a real run costs money
+uv run python scripts/record_run.py --help      # record a live run for the site (costs cents)
+uv run python scripts/purge_runs.py --dry-run   # retention: list runs older than RETENTION_DAYS
 uv run mypy src tests           # type check (strict)
 uv run ruff check .             # lint
 uv run ruff format .            # format
@@ -46,30 +53,18 @@ Under Claude Code's Bash sandbox, `uv` can't write its usual cache, so prefix co
 - Every agent defaults to `claude-haiku-5-5` (ADR 0002). Models are set per agent; upgrades need eval evidence and an ADR.
 - The event schema is a contract with the portfolio site's replay. Change both together.
 
-## Current status (updated 2026-11-26)
-**Done:**
-- Phase 0: repo setup (PR #1).
-- Data-source spike (`docs/spikes/0001-data-sources.md`) and ADR 0004 (accepted) (PR #2): a "football finance analyst". Stage 1 uses live SEC XBRL for DraftKings, Flutter, Rush Street and Man Utd. Stage 2 adds a human-verified Premier League club dataset extracted from scanned Companies House accounts.
-- Phase 1: event schema and cost tracking (PR #3, merged 2026-11-15).
-  - `events.py` (owner-designed): a frozen `Event` with `run_id`/`event_id`/`parent_id` (a tree, for provenance), a recorder-assigned `seq` for order plus a UTC-aware `ts`, `agent`/`type`/`text`/`payload`, and model-call fields (`model`, `usage`, `Decimal` `cost_usd`, `latency_ms`).
-  - `pricing.py`: `cost_from_usage()` (owner-implemented). Haiku 5.5 rates were checked against the pricing page on 2026-11-15. A prompt over 100K tokens (input + cache writes + cache reads) reprices the whole request. Unknown models raise `KeyError`.
-  - `replay.py`: `to_site_events()` exports to the site's `{t, who, text}` format, with real elapsed time, hidden model calls and tool results, and run totals on the last line. There's no CLI script yet; it waits for the recorder's file format in Phase 2.
-  - 28 tests, including the `Event` guarantees and the pricing edge cases.
-- Security review (2026-11-15): no secrets in files or history, no known dependency vulnerabilities, CI can't reach secrets from PRs. Dependabot is on.
-- Scaffold for Phases 2–7 (PR #5, merged 2026-11-26): `Recorder`/`EventSink`, the `MessagesClient` seam and `ScriptedClient` fake, EDGAR/calculator/table tools, agent specs, prompt loader, run manifest, eval runner (manual-only `evals.yml`), `scripts/run_eval.py` and `scripts/export_replay.py`, and governance templates in `docs/governance/` (NIST AI RMF, AI 600-1, EU AI Act, ISO 42001, GDPR/UK GDPR).
-- GitHub Actions and pre-commit hooks pinned to commit SHAs; `.github/dependabot.yml` keeps the pins current.
+## Current status (updated 2026-12-02)
+**Built (Phases 0 to 8, on stacked branches awaiting PRs):** the event schema and cost tracking; the agent loop (C1) and budget check (C7); tools, dispatch, strict schemas and the untrusted-output wrapper (C2 to C4); the supervisor handoff, run state and audit chain (C5, C6, C11); the reviewer, approval gate, content policy, provenance check and orchestrator (C8 to C11); the FastAPI app with SSE and Postgres run history (ADR 0005); the eval rubric, both eval systems, 12 tasks and the eval CLI (C12); and the deploy files, `scripts/record_run.py` and the governance updates. All 12 concepts were **implemented by Claude at the owner's request on 2026-12-02**, with a "What was chosen" section in each guide in `docs/concepts/`. Tests use `ScriptedClient`, so CI never needs a key.
 
-**Concepts the owner writes (C1–C12).** Each is a `TODO(human)` stub whose body only raises `NotImplementedError`; its docstring lists the options and trade-offs. Guides: `docs/concepts/`. Acceptance tests: `tests/concepts/`, marked `human_todo` and skipped until the owner deletes the file's `pytestmark` line. Claude never writes a stub body. Index: `docs/concepts/README.md`.
+**Not done, and the owner's:** every `TODO(human)` marker (the full list with file locations is in `docs/concepts/README.md`, section "Left for the owner"); verifying the eval ground truth against SEC filings (the runner skips unverified tasks); the first live run and `scripts/record_run.py`, then updating the portfolio site; accepting or replacing ADR 0006 (hosting, Proposed) and the deployment itself (`docs/deployment.md`); the Why review of ADR 0005 (written by Claude); and the interview answers in each concept guide. The Dockerfile has not been built yet.
 
-**Next: C1, the agent loop** (`loop.py: run_agent`, guide `docs/concepts/c01-agent-loop.md`). Walk the owner through it line by line with the "why" for each line, which is what worked best in Phase 1. Then C7 (`check_budget`), which the loop calls, then C2–C4 (Phase 3).
+**Branches** (stacked, each built on the one before): `feat/agent-loop` (C1, C7), `feat/tools` (C2 to C4), `feat/supervisor` (C5, C6, C11 audit), `feat/review-guardrails` (C8 to C11 provenance, orchestrator), `feat/api-sse` (Phase 6), `feat/evals` (Phase 7), `feat/deploy-replay` (Phase 8). The owner merges the PRs in that order.
 
-**Waiting on a decision:** Phase 6 storage, ADR 0005 (Proposed). Don't build the API, SSE stream or Postgres code until it's accepted.
+**Decisions:** ADRs 0001 to 0005 are accepted. ADR 0006 (hosting: Fly.io + Neon recommended) is Proposed.
 
-**Owner to-dos:**
-- Add `COMPANIES_HOUSE_API_KEY` and `SEC_USER_AGENT` (a project alias) to `.env`.
-- Create an Anthropic API key with a spend limit before Phase 2.
-- GitHub account: turn on "Keep my email addresses private" and "Block command line pushes that expose my email"; check `gh auth status` scopes, 2FA, PATs, OAuth apps, SSH keys and webhooks. Decide whether to remove the personal email from older commits.
-- Add `EventType.APPROVAL` to `events.py` when reaching C9 (the approval gate).
-- Fill the "to verify" items in `docs/governance/` against the source texts.
+**Owner to-dos (carried over):**
+- Add `ANTHROPIC_API_KEY` (with a spend limit), `COMPANIES_HOUSE_API_KEY` and `SEC_USER_AGENT` (a project alias) to `.env`.
+- GitHub account hygiene: "Keep my email addresses private", "Block command line pushes that expose my email", `gh auth status` scopes, 2FA, PATs, OAuth apps, SSH keys, webhooks; decide whether to remove the personal email from older commits.
+- Fill the "to verify" items in `docs/governance/` against the source texts, and rate the risk register.
 
-**Governance thread:** see `docs/PLAN.md` (NIST AI RMF, ISO 42001). The hash-chained audit log builds on the Event schema.
+**Governance thread:** see `docs/PLAN.md` (NIST AI RMF, ISO 42001). Controls are marked "implemented" in `docs/governance/controls-map.md` only where code and tests exist; deployment controls stay planned.

@@ -1,0 +1,26 @@
+# Never sent to the image build. Secrets first.
+.env
+.env.*
+!.env.example
+*.env.local
+
+# Local environments and caches
+.venv/
+__pycache__/
+*.pyc
+.cache/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+
+# Not needed at run time
+.git/
+.github/
+tests/
+evals/
+replay/
+docs/
+scripts/
+docker-compose.yml
+Dockerfile
+.dockerignore
