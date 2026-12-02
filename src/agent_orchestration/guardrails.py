@@ -1,25 +1,29 @@
 """Run limits: turns, dollars and reviewer revisions, checked BEFORE each model call.
 
-Boilerplate here: the limit values, a running total built from the event log, and the
-description of the call about to be made. The decision itself, `check_budget()`, is C7 and
-is yours. If your design needs different fields on these types, change them; they exist so
-the loop and the tests have something to call.
+The limit values, a running total built from the event log, the description of the call
+about to be made, and the decision itself, `check_budget()` (C7).
 """
 
+import json
+import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 
 from anthropic.types import MessageParam, ToolParam
 
-from agent_orchestration.events import Event, EventType
+from agent_orchestration.events import Event, EventType, TokenUsage
+from agent_orchestration.pricing import cost_from_usage
 
 
 @dataclass(frozen=True)
 class Limits:
     """Hard caps for one run. The README promises a cap on turns and dollars."""
 
-    max_turns: int = 20
+    # TODO(human) LIMITS: how much risk per run. Options: tight (10 turns, $0.10) / balanced
+    # (30 turns, $0.50) / loose (60 turns, $2). Default: balanced, because a supervisor run
+    # uses roughly 15-25 model calls; tune after evals.
+    max_turns: int = 30
     max_usd: Decimal = Decimal("0.50")
     max_revisions: int = 2
 
@@ -66,24 +70,57 @@ class GuardrailResult:
 
 
 def check_budget(spent: Spend, next_call: PlannedCall, limits: Limits) -> GuardrailResult:
-    """TODO(human) C7: decide whether the next model call may run.
+    """Decide whether the next model call may run (C7). Option A: worst case, plus a turn cap.
 
-    Called by run_agent() BEFORE every API call (PLAN.md: "checked before each API call").
-    The turn cap is easy. The dollar cap is the real question: how do you know what the
-    next call will cost before you make it?
+    Called by run_agent() BEFORE every API call. Three checks, cheapest first:
 
-      A. Worst case: price the prompt as if it were all input, plus `max_tokens` of output.
-         Never overshoots the cap; ends runs a little early.
-      B. Count the prompt with the count_tokens endpoint, plus an output guess.
-         Close to the real cost; one extra (free, rate-limited) API call per turn.
-      C. Check only what's already spent (`spent.cost_usd`), not the next call.
-         Simplest; can overshoot by one call's cost.
+    1. Turn cap: `spent.turns >= limits.max_turns` denies.
+    2. Dollar cap already reached: `spent.cost_usd >= limits.max_usd` denies.
+    3. Worst case for the next call: price the prompt as if every estimated token were input
+       and the reply used all of `max_tokens`. If spent plus that worst case would cross the
+       cap, deny. So the cap is never overshot (option C can overshoot by one call).
 
-    Also decide: does a cap breach stop the run or hand it to a human (C9)? Do workers share
-    the run's budget or get their own slice? Remember Haiku's price jumps above 100K prompt
-    tokens (pricing.py), so option A must use the right tier.
+    The prompt size is estimated without an API call as `len(json) / 3` tokens. English is
+    about 4 characters per token, so dividing by 3 deliberately overestimates: a wrong guess
+    then costs a slightly early stop, never an overspend. `pricing.cost_from_usage` already
+    switches to the long-context rate above 100K prompt tokens, so a huge prompt is priced at
+    the higher tier. An unknown model raises KeyError: that is a config error, not a budget
+    decision, so it is allowed to propagate.
+
+    Run-wide, not sliced: every agent checks the same `Spend` built from the whole run's
+    events against the same limits. A breach STOPS the run (the loop records a GUARDRAIL
+    event); it does not ask a human to lift the cap, because lifting caps mid-run is how caps
+    erode. Rejected: B (count_tokens) adds a network call per turn for a small gain; C
+    (post-hoc only) can overshoot; per-agent slices waste unused budget and the sum is what
+    matters.
+
+    TODO(human) LIMITS lives on `Limits`; this function only enforces whatever it is given.
 
     Guide: docs/concepts/c07-budget-guardrails.md
     Governance: NIST AI RMF MANAGE (risk treatment); GOVERN (stated risk tolerance).
     """
-    raise NotImplementedError("C7: see docs/concepts/c07-budget-guardrails.md")
+    if spent.turns >= limits.max_turns:
+        return GuardrailResult(
+            False, f"turn cap reached: {spent.turns} of {limits.max_turns} model calls"
+        )
+    if spent.cost_usd >= limits.max_usd:
+        return GuardrailResult(
+            False, f"dollar cap reached: spent ${spent.cost_usd} of ${limits.max_usd}"
+        )
+
+    prompt_json = json.dumps(
+        [next_call.system, list(next_call.messages), list(next_call.tools)], default=str
+    )
+    estimated_prompt_tokens = math.ceil(len(prompt_json) / 3)
+    worst_case = cost_from_usage(
+        TokenUsage(input_tokens=estimated_prompt_tokens, output_tokens=next_call.max_tokens),
+        next_call.model,
+    )
+    if spent.cost_usd + worst_case > limits.max_usd:
+        return GuardrailResult(
+            False,
+            f"next call could cost up to ${worst_case} (about {estimated_prompt_tokens} prompt "
+            f"tokens plus {next_call.max_tokens} output); with ${spent.cost_usd} spent that "
+            f"would pass the ${limits.max_usd} cap",
+        )
+    return GuardrailResult(True)

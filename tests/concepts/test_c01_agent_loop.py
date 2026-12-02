@@ -1,13 +1,13 @@
 """Acceptance tests for C1, the agent loop (loop.run_agent).
 
-Skipped until you write the loop: delete the `pytestmark` line below to switch them on.
-They check invariants every design must keep, not which option you pick. Add one test of
-your own for your `max_tokens` and `refusal` choices once you've made them.
+The first group checks invariants every design must keep. The later tests pin the chosen
+policy: `max_tokens` fails loudly, `pause_turn` resends, unknown stop reasons stop, a `stop`
+outcome ends the run, and the event tree is parented as the brief says.
 """
 
+from decimal import Decimal
 from typing import Any, cast
 
-import pytest
 from anthropic.types import MessageParam
 
 from agent_orchestration.events import EventType
@@ -16,11 +16,6 @@ from agent_orchestration.guardrails import Limits
 from agent_orchestration.loop import AgentResult, run_agent
 from agent_orchestration.recorder import Recorder
 from agent_orchestration.tools.base import ToolOutcome
-
-pytestmark = [
-    pytest.mark.human_todo,
-    pytest.mark.skip(reason="C1 not written yet: docs/concepts/c01-agent-loop.md"),
-]
 
 TOOLS: list[Any] = [
     {"name": "calculator", "description": "Arithmetic", "input_schema": {"type": "object"}}
@@ -128,3 +123,125 @@ def test_every_event_hangs_off_the_parent() -> None:
 
     for event in rec.events[1:]:
         assert event.parent_id is not None
+
+
+def test_max_tokens_fails_loudly_with_the_partial_text() -> None:
+    client = ScriptedClient([text_reply("partial ans", stop_reason="max_tokens")])
+    rec = Recorder()
+    result = run(client, rec, max_tokens=64)
+
+    assert result.stop_reason == "max_tokens" and result.text == "partial ans"
+    errors = [e for e in rec.events if e.type is EventType.ERROR]
+    assert len(errors) == 1 and "max_tokens=64" in errors[0].text
+
+
+def test_pause_turn_resends_the_conversation_and_continues() -> None:
+    client = ScriptedClient(
+        [text_reply("thinking...", stop_reason="pause_turn"), text_reply("Done.")]
+    )
+    result = run(client, Recorder())
+
+    assert result.text == "Done." and result.turns == 2
+    # The second request carries the paused assistant turn, so the API can continue it.
+    assert client.requests[1].messages[-1]["role"] == "assistant"
+
+
+def test_pause_turn_cannot_loop_past_the_turn_cap() -> None:
+    client = ScriptedClient([text_reply("...", stop_reason="pause_turn")] * 3)
+    result = run(client, Recorder(), limits=Limits(max_turns=3))
+
+    assert result.stop_reason == "guardrail" and result.turns == 3
+
+
+def test_unknown_stop_reason_stops_with_an_error_instead_of_looping() -> None:
+    reply = text_reply("hm", stop_reason="end_turn")
+    object.__setattr__(reply, "stop_reason", "something_new")
+    rec = Recorder()
+    result = run(ScriptedClient([reply]), rec)
+
+    assert result.stop_reason == "something_new"
+    assert any(e.type is EventType.ERROR for e in rec.events)
+
+
+def test_context_window_exceeded_records_an_error_and_stops() -> None:
+    reply = text_reply("", stop_reason="model_context_window_exceeded")
+    rec = Recorder()
+    result = run(ScriptedClient([reply]), rec)
+
+    assert result.stop_reason == "model_context_window_exceeded"
+    assert any(e.type is EventType.ERROR for e in rec.events)
+
+
+def test_stop_outcome_ends_the_run_without_another_model_call() -> None:
+    def finishing(name: str, tool_input: dict[str, Any]) -> ToolOutcome:
+        return ToolOutcome(content="submitted", stop=True)
+
+    client = ScriptedClient([tool_call("finish", {"report": "r"}, tool_id="toolu_F")])
+    result = run(client, Recorder(), dispatch=finishing)
+
+    assert result.stop_reason == "tool_stop" and result.text == "submitted"
+    assert len(client.requests) == 1
+    # The tool_result is still appended so the conversation stays valid.
+    assert tool_results(result.messages[-1])[0]["tool_use_id"] == "toolu_F"
+
+
+def test_dollar_guardrail_event_records_the_limit_and_reason() -> None:
+    client = ScriptedClient([text_reply("never")])
+    rec = Recorder()
+    result = run(client, rec, limits=Limits(max_usd=Decimal("0.000001")))
+
+    assert result.stop_reason == "guardrail" and len(client.requests) == 0
+    guard = [e for e in rec.events if e.type is EventType.GUARDRAIL]
+    assert guard[0].payload["limit"] == "budget" and guard[0].payload["reason"]
+
+
+def test_budget_is_run_wide_so_earlier_spend_counts() -> None:
+    rec = Recorder()
+    # Two cheap calls from this run already happened (another agent's, same recorder).
+    run(ScriptedClient([text_reply("a")]), rec)
+    run(ScriptedClient([text_reply("b")]), rec)
+    client = ScriptedClient([text_reply("c")])
+    result = run(client, rec, limits=Limits(max_turns=2))
+
+    assert result.stop_reason == "guardrail" and not client.requests
+
+
+def test_crashing_dispatcher_becomes_an_error_result() -> None:
+    def crashing(name: str, tool_input: dict[str, Any]) -> ToolOutcome:
+        raise RuntimeError("secret internals")
+
+    client = ScriptedClient([tool_call("calculator", {}), text_reply("ok")])
+    run(client, Recorder(), dispatch=crashing)
+
+    block = tool_results(client.requests[1].messages[-1])[0]
+    assert block["is_error"] is True
+    assert block["content"] == "tool crashed: RuntimeError"
+
+
+def test_message_events_carry_the_agents_text() -> None:
+    rec = Recorder()
+    run(ScriptedClient([text_reply("Final answer.")]), rec)
+
+    messages = [e for e in rec.events if e.type is EventType.MESSAGE]
+    assert [m.text for m in messages] == ["Final answer."]
+
+
+def test_event_tree_parents() -> None:
+    rec = Recorder()
+    root = rec.emit(agent="supervisor", type=EventType.HANDOFF, text="to analyst")
+    run(
+        ScriptedClient([tool_call("calculator", {"x": 1}), text_reply("2")]),
+        rec,
+        parent_id=root.event_id,
+    )
+    by_id = {e.event_id: e for e in rec.events}
+
+    for e in rec.events[1:]:
+        assert e.parent_id is not None
+        parent = by_id[e.parent_id]
+        if e.type is EventType.MODEL_CALL:
+            assert parent.event_id == root.event_id
+        elif e.type in (EventType.TOOL_CALL, EventType.MESSAGE):
+            assert parent.type is EventType.MODEL_CALL
+        elif e.type is EventType.TOOL_RESULT:
+            assert parent.type is EventType.TOOL_CALL
