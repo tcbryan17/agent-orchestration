@@ -1,8 +1,8 @@
 # C03. Tool schema design
 
 - **Stub:** `src/agent_orchestration/tools/schemas.py: edgar_schema` (Phase 3)
-- **Status:** not started
-- **You type this.** Claude does not write it.
+- **Status:** implemented by Claude at the owner's request (2026-12-02)
+- Claude wrote this at the owner's request (2026-12-02); the interview questions are still yours to answer.
 
 ## The question
 
@@ -31,11 +31,19 @@ These are the options Claude has found. The list is not exhaustive and none is r
 
 ## What the tests check
 
-`tests/concepts/test_c03_tool_schema.py`. These tests check invariants that any option must keep. They do not care which option you pick. They are skipped for now. When you have written the code, delete the `pytestmark` line at the top of the file to switch them on.
+`tests/concepts/test_c03_tool_schema.py`. These tests check invariants that any option must keep. They do not care which option you pick. They run now. Further tests check the enums, `strict`, `additionalProperties: false` and `tools_for`.
 
 Invariants: the schema is well formed (name, description, object `input_schema`); the schema requires the company argument.
 
 Add one test of your own for the choice you made.
+
+## What was chosen
+
+Enums for company and metric, `strict: true`, no extra properties, and a description that says what comes back and when not to use the tool.
+
+- The model picks a friendly metric ("revenue"); the mapping to XBRL concept names (US GAAP and IFRS) lives in `tools/registry.py` where it is tested.
+- Why: a small model invents CIKs and concept names. With enums an invalid call is impossible, and the tool still validates the values itself.
+- Trades away: the enums must be updated when a company or metric is added. The calculator and table tools follow the same pattern, and `tools_for` returns an agent's schemas sorted by name so requests are stable.
 
 ## Questions an interviewer might ask
 

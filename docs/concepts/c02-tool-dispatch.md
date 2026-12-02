@@ -1,8 +1,8 @@
 # C02. Tool dispatch
 
 - **Stub:** `src/agent_orchestration/tools/dispatch.py: dispatch` (Phase 3)
-- **Status:** not started
-- **You type this.** Claude does not write it.
+- **Status:** implemented by Claude at the owner's request (2026-12-02)
+- Claude wrote this at the owner's request (2026-12-02); the interview questions are still yours to answer.
 
 ## The question
 
@@ -34,11 +34,19 @@ These are the options Claude has found. The list is not exhaustive and none is r
 
 ## What the tests check
 
-`tests/concepts/test_c02_tool_dispatch.py`. These tests check invariants that any option must keep. They do not care which option you pick. They are skipped for now. When you have written the code, delete the `pytestmark` line at the top of the file to switch them on.
+`tests/concepts/test_c02_tool_dispatch.py`. These tests check invariants that any option must keep. They do not care which option you pick. They run now. Further tests cover the allowlist-first rule, non-dict input and message truncation.
 
 Invariants: a valid call returns the tool output; an unknown tool is an error outcome, not a raise; a tool outside the agent's allowlist is an error outcome; a tool that raises becomes an error outcome with a message.
 
 Add one test of your own for the choice you made.
+
+## What was chosen
+
+A plain dict registry, a per-agent allowlist checked first, and every failure as an `is_error` outcome.
+
+- Order: allowlist, then registry, then input type, then the call. A tool outside the allowlist gets the same refusal whether or not it exists, so a hijacked agent cannot probe for tools. An exception becomes `"<name> failed: <Type>: <message>"` with the message cut to 300 characters and no traceback.
+- Why: least privilege limits what a hijacked agent can do, and an error the model can read lets it correct itself instead of one typo killing the run. The dict is explicit and easy to test.
+- Trades away: no Pydantic model per tool. The strict schema (C3) guarantees shape and each tool checks its own values, which is enough for three small tools.
 
 ## Questions an interviewer might ask
 
