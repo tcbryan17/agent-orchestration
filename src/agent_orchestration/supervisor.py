@@ -63,7 +63,7 @@ def supervisor_tools(specs: Mapping[str, AgentSpec] | Sequence[AgentSpec]) -> li
             },
         }
         for spec in items
-        if spec.name != "supervisor"
+        if spec.name not in ("supervisor", "reviewer")
     ]
     tools.append(
         {

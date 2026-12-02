@@ -47,8 +47,12 @@ def _spec(name: str, tools: frozenset[str], max_tokens: int = 2048) -> AgentSpec
 
 
 def delegate_tool_names() -> frozenset[str]:
-    """The supervisor's tools: one `delegate_<worker>` per worker, plus `finish`."""
-    workers = ("researcher", "analyst", "writer", "reviewer")
+    """The supervisor's tools: one `delegate_<worker>` per worker, plus `finish`.
+
+    The reviewer is not a delegate: it is a gate inside `finish`, so no deliverable can skip
+    review and there is only one review path to reason about.
+    """
+    workers = ("researcher", "analyst", "writer")
     return frozenset({f"delegate_{w}" for w in workers} | {"finish"})
 
 

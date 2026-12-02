@@ -16,11 +16,15 @@ class ToolOutcome:
     `is_error=True` becomes `is_error: true` in the tool_result block, so the model sees the
     failure and can try again. `source` carries provenance (URL, filing accession, fetched-at)
     so a figure can later be traced to the call that fetched it (C11).
+
+    `stop=True` marks a terminal tool such as `finish`: the loop sends the results, records
+    them, and returns without another model call.
     """
 
     content: str
     is_error: bool = False
     source: dict[str, Any] = field(default_factory=dict)
+    stop: bool = False
 
 
 class ToolDispatcher(Protocol):

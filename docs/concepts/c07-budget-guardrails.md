@@ -1,8 +1,8 @@
 # C07. Budget guardrails
 
 - **Stub:** `src/agent_orchestration/guardrails.py: check_budget` (Phase 5)
-- **Status:** not started
-- **You type this.** Claude does not write it.
+- **Status:** implemented by Claude at the owner's request (2026-12-02)
+- Claude wrote this at the owner's request (2026-12-02); the interview questions are still yours to answer.
 
 ## The question
 
@@ -30,11 +30,21 @@ These are the options Claude has found. The list is not exhaustive and none is r
 
 ## What the tests check
 
-`tests/concepts/test_c07_budget_guardrails.py`. These tests check invariants that any option must keep. They do not care which option you pick. They are skipped for now. When you have written the code, delete the `pytestmark` line at the top of the file to switch them on.
+`tests/concepts/test_c07_budget_guardrails.py`. These tests check invariants that any option must keep. They do not care which option you pick. They run now.
 
 Invariants: a fresh run is allowed; the turn cap blocks with a reason; the dollar cap blocks once reached.
 
 Add one test of your own for the choice you made.
+
+## What was chosen
+
+Option A (worst case) plus a turn cap, one budget for the whole run, and a hard stop on breach.
+
+- The turn cap and the already-spent dollar cap are checked first. Then the next call is priced as worst case: the prompt size is estimated as `len(json) / 3` tokens (deliberately pessimistic, since English is about 4 characters per token), plus all of `max_tokens` as output, priced by `pricing.cost_from_usage` (which applies the long-context tier above 100K tokens). If spent plus worst case passes the cap, the call is refused.
+- Why: it never overshoots the cap, needs no extra API call, and the cost model is code we test. A breach stops the run and records a GUARDRAIL event. It does not ask a human to lift the cap, because lifting caps mid-run is how caps erode.
+- Trades away: runs end a little early, because the worst case rarely happens. `count_tokens` (option B) would be closer but adds a network call per turn.
+- Every agent checks the same run-wide `Spend`. Per-agent slices were rejected: unused slices are wasted and the total is what matters.
+- The limit values are a risk choice: `Limits` defaults are 30 turns, $0.50 and 2 revisions, marked `TODO(human) LIMITS`.
 
 ## Questions an interviewer might ask
 
