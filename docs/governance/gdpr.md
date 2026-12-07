@@ -45,6 +45,8 @@
 
 **Erasure and the audit chain.** The audit log is hash-chained so edits are detectable. Deleting an event breaks the chain. Options in guide C11: keep personal data out of chained fields (hash a pointer), crypto-shredding, or redact before hashing. Record your choice here and in an ADR. Whether crypto-shredding counts as erasure: to verify.
 
+**Chosen (2026-12-02, C11):** each run has its own chain starting at a fixed GENESIS value, so erasing a whole run (retention, or an Art. 17 request) deletes a complete chain and breaks no other chain. Personal data is kept out of events by design: the EDGAR tool returns parsed numbers only. The visitor's task text is the one place personal data can enter, and it is covered by run-level retention. Crypto-shredding and redact-before-hash were not needed.
+
 ## DPIA screening (Art. 35)
 *A data protection impact assessment is needed for processing likely to be high risk (for example large-scale processing, profiling, special category data). Likely not mandatory here: the data is public, small in scale, and nobody is profiled. Write down why, date it, and revisit if scope changes. To confirm against the regulator's guidance (EDPB or ICO lists).*
 
