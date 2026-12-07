@@ -202,20 +202,20 @@ wheels = [
 
 [[package]]
 name = "httpcore2"
-version = "2.16.0"
+version = "2.17.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "h11" },
     { name = "truststore" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/c0/61/afa9d6b7452f9eca73f73d45324eb0bb52f098fd5e6049bf6b8263be9b4e/httpcore2-2.16.0.tar.gz", hash = "sha256:c72cd0413563b17e1cd8354677dff887466f8ec2551679759e93126534428643", size = 69886, upload-time = "2026-10-21T07:09:45.31Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/57/93/24d787ecdfb20a4ca63f54956d95c831876740f90e018bee4c526821e112/httpcore2-2.17.2.tar.gz", hash = "sha256:95c217c000b88ad2fa1082bd04524dad983ca8114737be2be668a3f0ac73fe59", size = 72220, upload-time = "2026-12-04T09:17:56.297Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/af/c2/ce417c397afa5181f0e3c6ff01a4d01639414e1adef08730d97571297151/httpcore2-2.16.0-py3-none-any.whl", hash = "sha256:5c4358319f2602d984ad93182c9fee5160f22e9da7babdda870a5e7c4e2dc34f", size = 85070, upload-time = "2026-10-21T07:09:42.802Z" },
+    { url = "https://files.pythonhosted.org/packages/8a/d7/ea66ec9d2b96edc0aa25930a794c6ac0a5de4b8d72184dbaa0a3548060ac/httpcore2-2.17.2-py3-none-any.whl", hash = "sha256:81d3a964bb5c1c8dd4a27d018d860a28b96819ab938fb70b5f4ddf02b5f79cb1", size = 86926, upload-time = "2026-12-04T09:17:53.645Z" },
 ]
 
 [[package]]
 name = "httpx2"
-version = "2.16.0"
+version = "2.17.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "anyio", marker = "sys_platform != 'emscripten'" },
@@ -225,9 +225,9 @@ dependencies = [
     { name = "truststore", marker = "sys_platform != 'emscripten'" },
     { name = "typing-extensions", marker = "python_full_version < '3.13'" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/43/73/5ca2cedf5e4e50423d1c258877865a6b62793633b561c58499f8aeb33b7e/httpx2-2.16.0.tar.gz", hash = "sha256:0d54c98128e8f2ff7fbbde0fca8c359e5f032edeaaaac443cdb7f31f685bcd7f", size = 103116, upload-time = "2026-10-21T07:09:46.348Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/f7/1d/244f22583924537e7478735d634e9fd910183016eb9aae305194d12947fc/httpx2-2.17.2.tar.gz", hash = "sha256:6688af4095a9b8237f543c2e0afd03b4daf5df8ba5e84d8b4446b95a30e7d649", size = 105525, upload-time = "2026-12-04T09:17:57.305Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/7b/3d/2e4bc4fd1ef9770871669adb348d612a6e4786b303a23f9935b81c48dd60/httpx2-2.16.0-py3-none-any.whl", hash = "sha256:fd2c5d7909e8d86fe92d53020c310ca0e4e431b838c207c5754b9bbf0308d49a", size = 97880, upload-time = "2026-10-21T07:09:44.01Z" },
+    { url = "https://files.pythonhosted.org/packages/55/01/3625aed2ccb5ae3bfc5e1c1d2d9c15f63a5abf5b2e4217d31874886df1a0/httpx2-2.17.2-py3-none-any.whl", hash = "sha256:6e9ce99d01da9509f02e04a4a7faf5f553a1977a4d5b75a981e9e79e63a0a0f8", size = 99039, upload-time = "2026-12-04T09:17:55.03Z" },
 ]
 
 [[package]]
