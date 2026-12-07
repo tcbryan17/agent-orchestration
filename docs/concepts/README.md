@@ -4,13 +4,13 @@ You type these twelve concepts yourself. Claude sets up the code around them and
 
 | Concept | Title | Stub location | Phase | Status |
 |---|---|---|---|---|
-| [C01](c01-agent-loop.md) | The agent loop | `src/agent_orchestration/loop.py: run_agent` | 2 | not started |
+| [C01](c01-agent-loop.md) | The agent loop | `src/agent_orchestration/loop.py: run_agent` | 2 | implemented by Claude (2026-12-02) |
 | [C02](c02-tool-dispatch.md) | Tool dispatch | `src/agent_orchestration/tools/dispatch.py: dispatch` | 3 | not started |
 | [C03](c03-tool-schema.md) | Tool schema design | `src/agent_orchestration/tools/schemas.py: edgar_schema` | 3 | not started |
 | [C04](c04-untrusted-tool-output.md) | Untrusted tool output | `src/agent_orchestration/tools/untrusted.py: wrap_result` | 3 | not started |
 | [C05](c05-supervisor-handoff.md) | Supervisor handoff | `src/agent_orchestration/supervisor.py: delegate` | 4 | not started |
 | [C06](c06-run-state.md) | Run state | `src/agent_orchestration/state.py: RunState` | 4 | not started |
-| [C07](c07-budget-guardrails.md) | Budget guardrails | `src/agent_orchestration/guardrails.py: check_budget` | 5 | not started |
+| [C07](c07-budget-guardrails.md) | Budget guardrails | `src/agent_orchestration/guardrails.py: check_budget` | 5 | implemented by Claude (2026-12-02) |
 | [C08](c08-reviewer-loop.md) | Reviewer loop | `src/agent_orchestration/reviewer.py: review, next_step` | 5 | not started |
 | [C09](c09-human-approval.md) | Human approval gate | `src/agent_orchestration/approval.py` | 5 | not started |
 | [C10](c10-content-policy.md) | Content policy | `src/agent_orchestration/policy.py: check_policy` | 5 | not started |

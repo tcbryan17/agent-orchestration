@@ -79,7 +79,6 @@ def test_supervisor_tools_are_one_delegate_per_worker_plus_finish() -> None:
         "delegate_researcher",
         "delegate_analyst",
         "delegate_writer",
-        "delegate_reviewer",
         "finish",
     ]
     delegate = supervisor_tools(SPECS)[0]

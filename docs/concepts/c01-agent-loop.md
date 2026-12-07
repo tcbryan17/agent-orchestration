@@ -1,8 +1,8 @@
 # C01. The agent loop
 
 - **Stub:** `src/agent_orchestration/loop.py: run_agent` (Phase 2)
-- **Status:** not started
-- **You type this.** Claude does not write it.
+- **Status:** implemented by Claude at the owner's request (2026-12-02)
+- Claude wrote this at the owner's request (2026-12-02); the interview questions are still yours to answer.
 
 ## The question
 
@@ -40,11 +40,22 @@ These are the options Claude has found. The list is not exhaustive and none is r
 
 ## What the tests check
 
-`tests/concepts/test_c01_agent_loop.py`. These tests check invariants that any option must keep. They do not care which option you pick. They are skipped for now. When you have written the code, delete the `pytestmark` line at the top of the file to switch them on.
+`tests/concepts/test_c01_agent_loop.py`. These tests check invariants that any option must keep. They do not care which option you pick. They run now (the skip marker is gone). Further tests pin the chosen policy.
 
 Invariants: `end_turn` returns the text after one call; a `tool_use` result goes back with the matching `tool_use_id`; parallel calls are answered in one user message; a tool error goes back to the model and the run continues; history is append-only; a refusal stops without looping; the turn limit is checked before the call; every event hangs off the parent event.
 
 Add one test of your own for the choice you made.
+
+## What was chosen
+
+Sequential tool calls, all results in one user message, and a loud failure for anything that is not a clean finish.
+
+- `end_turn` and `stop_sequence` return the text. `tool_use` runs each block in order, records TOOL_CALL and TOOL_RESULT events, and sends every result back in one user message. `pause_turn` resends the conversation (bounded by the turn cap). `max_tokens`, `refusal`, `model_context_window_exceeded` and any unknown value record an ERROR event and stop.
+- A tool that sets `stop` (the supervisor's `finish`) ends the loop without another model call.
+- The budget is checked before every call from the whole run's events, so every agent shares one cap.
+- Why: a cut-off `tool_use` block cannot run, and silently continuing would hide a prompt or cap that is wrong. A refusal is a safety signal, so it is never rephrased and retried. Unknown values must never loop.
+- Trades away: sequential tools are slower than concurrent ones, and a `max_tokens` cut wastes the partial output. The `TODO(human) MAX_TOKENS` marker in `loop.py` lists the alternatives (continue, or retry once with a larger cap).
+- Extra tests cover `max_tokens`, `pause_turn`, unknown stop reasons, a `stop` outcome, the guardrail event, MESSAGE events and the event-tree parents.
 
 ## Questions an interviewer might ask
 
