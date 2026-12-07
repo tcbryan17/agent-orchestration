@@ -33,6 +33,7 @@ class EventType(StrEnum):
     MESSAGE = "message"  # an agent's text output
     REVIEW = "review"  # the reviewer's verdict: approve or revise
     GUARDRAIL = "guardrail"  # a limit or policy check fired (turns, dollars, content policy)
+    APPROVAL = "approval"  # a person was asked to approve, or answered
     ERROR = "error"
     RUN_FINISHED = "run_finished"
 

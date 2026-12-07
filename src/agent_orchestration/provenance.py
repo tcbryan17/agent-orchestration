@@ -3,7 +3,14 @@
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from agent_orchestration.events import Event
+from agent_orchestration.events import Event, EventType
+from agent_orchestration.figures import extract_figures, sentence_of, source_values
+
+# Tools whose output counts as evidence. A `delegate_*` result is a worker's PROSE and a
+# reviewer's verdict is opinion: letting either "support" a figure would let a model vouch for
+# its own invention. Allowlist, not denylist: a tool added later is not evidence until added
+# here (fails safe: a figure is then reported unsupported, never silently accepted).
+DATA_TOOLS = frozenset({"edgar_company_facts", "calculator", "build_table"})
 
 
 @dataclass(frozen=True)
@@ -15,24 +22,48 @@ class UnsupportedClaim:
 
 
 def check_claims(report: str, events: Sequence[Event]) -> list[UnsupportedClaim]:
-    """TODO(human) C11: list the claims in `report` that no event in `events` supports.
+    """List the figures in `report` that no tool result in `events` supports (C11).
 
-    How do claims get tied to evidence?
+    How it works (option: match numbers at the written precision, no markup): every figure in
+    the report is extracted (`figures.extract_figures`: currency, thousands commas, decimals,
+    k/m/bn/tn scales, percentages; years, dates, accession numbers and tiny counts are
+    skipped). The sources are every number in the text of the non-error TOOL_RESULT events
+    (EDGAR, calculator and table output). A figure is supported if some source rounds, at the
+    precision the figure was written, to the same value, so "$4.8bn" passes against
+    4,767,698,000 and an invented "$9.9bn" does not. Percentages match either as a percent or
+    as a ratio times 100. Decimal throughout, rounded half up.
 
-      A. Inline markers: the writer tags each figure (for example `[ev:3f2a]` with an event
-         id) and you check each tag points at a TOOL_RESULT containing that figure; simple
-         to check, relies on the writer using the markers honestly.
-      B. A structured claims list: the writer returns text plus a list of
-         (figure, event_id) pairs; easiest to verify mechanically; the prose and the list
-         can still disagree, and it constrains the writer's output format.
+    Why this way: the writer needs no special markup (a small model forgets markers), and
+    checking at the written precision accepts honest rounding but rejects invented figures.
+    Rejected: inline markers (depend on writer compliance) and a structured claims list (the
+    prose and the list can disagree).
 
-    Decide how a figure matches a result (exact string, or the number after rounding and
-    unit conversion), and what the reviewer (C8) does with the list. Note this checks that
-    a figure appears in a source, not that the source is correct or the sentence
-    interprets it fairly.
+    Limits: it checks that a figure APPEARS in a source, not that the sentence interprets it
+    fairly (the wrong year or company with a right-looking number passes), and the calculator
+    echoes whatever numbers the analyst types into it. Those judgements are the reviewer's
+    (C8). Only results of data tools count as sources (`DATA_TOOLS`), not worker prose. A
+    report with no figures has no unsupported claims.
 
     Guide: docs/concepts/c11-audit-provenance.md
     Governance: NIST AI 600-1 information integrity and confabulation; ISO/IEC 42001 data
     provenance.
     """
-    raise NotImplementedError("C11: see docs/concepts/c11-audit-provenance.md")
+    by_id = {e.event_id: e for e in events}
+
+    def is_evidence(e: Event) -> bool:
+        if e.type is not EventType.TOOL_RESULT or e.payload.get("is_error", False):
+            return False
+        call = by_id.get(e.parent_id) if e.parent_id else None
+        # A result whose call is in the log must come from a data tool. A bare result with no
+        # call (a unit test, or a log cut short) is taken as it is.
+        return call is None or call.payload.get("tool") in DATA_TOOLS
+
+    sources = [v for e in events if is_evidence(e) for v in source_values(e.text)]
+    return [
+        UnsupportedClaim(
+            claim=sentence_of(report, f.start),
+            reason=f"figure {f.raw!r} matches no tool result",
+        )
+        for f in extract_figures(report)
+        if not f.supported_by(sources)
+    ]

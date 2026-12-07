@@ -1,8 +1,8 @@
 # C08. Reviewer loop
 
 - **Stub:** `src/agent_orchestration/reviewer.py: review, next_step` (Phase 5)
-- **Status:** not started
-- **You type this.** Claude does not write it.
+- **Status:** implemented by Claude at the owner's request (2026-12-02)
+- Claude wrote this at the owner's request (2026-12-02); the interview questions are still yours to answer.
 
 ## The question
 
@@ -31,7 +31,7 @@ These are the options Claude has found. The list is not exhaustive and none is r
 
 ## What the tests check
 
-`tests/concepts/test_c08_reviewer_loop.py`. These tests check invariants that any option must keep. They do not care which option you pick. They are skipped for now. When you have written the code, delete the `pytestmark` line at the top of the file to switch them on.
+`tests/concepts/test_c08_reviewer_loop.py`. These tests check invariants that any option must keep. They do not care which option you pick. They run now. Further tests check the chosen option.
 
 `tests/concepts/test_c08_reviewer_loop.py` checks, for any option you pick:
 
@@ -42,6 +42,15 @@ These are the options Claude has found. The list is not exhaustive and none is r
 
 
 Add one test of your own for the choice you made.
+
+## What was chosen
+
+Verdict: approve or revise with specific notes (option A), plus four boolean checks (sourced, arithmetic, in_scope, no_betting_advice) stored as 0/1 scores. At the revision cap: escalate to a person (option C).
+
+- The verdict comes back through a `submit_verdict` tool with a strict schema, and the tool stops the loop. A reviewer that never calls it, or sends something unparseable, gets "not approved" (fail safe). Any false check forces "not approved".
+- `next_step`: approved ships; a revise under `max_revisions` goes back; at the cap, or with no dollar or turn room left, it escalates (C9), so nothing unreviewed is published automatically.
+- The orchestrator calls the reviewer only after the deterministic checks (policy, provenance) pass. A deterministic failure is recorded as an automated "revise" without a model call.
+- Trades away: a 1-5 rubric (more signal, but noisy on a small model). Left for the owner: `MAX_REVISIONS_OUTCOME` (ship with a caveat, fail, or escalate).
 
 ## Questions an interviewer might ask
 

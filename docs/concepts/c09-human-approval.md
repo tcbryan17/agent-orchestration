@@ -1,8 +1,8 @@
 # C09. Human approval gate
 
 - **Stub:** `src/agent_orchestration/approval.py` (Phase 5)
-- **Status:** not started
-- **You type this.** Claude does not write it.
+- **Status:** implemented by Claude at the owner's request (2026-12-02)
+- Claude wrote this at the owner's request (2026-12-02); the interview questions are still yours to answer.
 
 ## The question
 
@@ -27,7 +27,7 @@ These are the options Claude has found. The list is not exhaustive and none is r
 
 ## What the tests check
 
-`tests/concepts/test_c09_human_approval.py`. These tests check invariants that any option must keep. They do not care which option you pick. They are skipped for now. When you have written the code, delete the `pytestmark` line at the top of the file to switch them on.
+`tests/concepts/test_c09_human_approval.py`. These tests check invariants that any option must keep. They do not care which option you pick. They run now. Further tests check the chosen option.
 
 `tests/concepts/test_c09_human_approval.py` checks, for any option you pick:
 
@@ -37,6 +37,14 @@ These are the options Claude has found. The list is not exhaustive and none is r
 
 
 Add one test of your own for the choice you made.
+
+## What was chosen
+
+Sign-off before publishing and on escalation (option B), not before every handoff.
+
+- `request_approval` records an APPROVAL event with the SHA-256 of the deliverable (the decision is bound to that exact text) and an expiry (`APPROVAL_TTL`, 7 days). The run stops as `awaiting_approval`; state is rebuilt from the log (C6), so it survives a restart.
+- `resolve_approval` refuses an empty or model-like approver (anything starting with "claude"), an unknown request, a second resolution (`ApprovalError`), and an expired request (recorded as "expired"). A denial ends the run as failed with no automatic revision. The approver is recorded here; the API (Phase 6) verifies who they are.
+- Trades away: a person is needed for every published report, and an unanswered request expires. Left for the owner: `APPROVAL_POINTS` and `APPROVAL_TTL`.
 
 ## Questions an interviewer might ask
 

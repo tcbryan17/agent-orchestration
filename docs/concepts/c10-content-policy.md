@@ -1,8 +1,8 @@
 # C10. Content policy
 
 - **Stub:** `src/agent_orchestration/policy.py: check_policy` (Phase 5)
-- **Status:** not started
-- **You type this.** Claude does not write it.
+- **Status:** implemented by Claude at the owner's request (2026-12-02)
+- Claude wrote this at the owner's request (2026-12-02); the interview questions are still yours to answer.
 
 ## The question
 
@@ -30,7 +30,7 @@ These are the options Claude has found. The list is not exhaustive and none is r
 
 ## What the tests check
 
-`tests/concepts/test_c10_content_policy.py`. These tests check invariants that any option must keep. They do not care which option you pick. They are skipped for now. When you have written the code, delete the `pytestmark` line at the top of the file to switch them on.
+`tests/concepts/test_c10_content_policy.py`. These tests check invariants that any option must keep. They do not care which option you pick. They run now. Further tests check the chosen option.
 
 `tests/concepts/test_c10_content_policy.py` checks, for any option you pick:
 
@@ -41,6 +41,14 @@ These are the options Claude has found. The list is not exhaustive and none is r
 
 
 Add one test of your own for the choice you made.
+
+## What was chosen
+
+Detection by deterministic regex (option A); on a breach, tips block and ambiguous inducements flag (no redaction).
+
+- BLOCK patterns cover tips and calls to gamble ("bet on", "place your bet", "back X to win", "sure thing", "betting tips", "odds are great"). FLAG patterns cover wording that can be innocent in a financial report ("free bets", "welcome offer", "guaranteed returns"). The text is never edited.
+- It is layered: the reviewer prompt also checks for tips (option C), and red-team items go in the eval set (C12). An LLM classifier is the natural upgrade; it costs money and can be injected by the text it reads.
+- Trades away: paraphrase. A tip worded in a way no pattern knows passes this layer. Left for the owner: `POLICY_RULES` (verify the UK gambling advertising rules yourself) and `POLICY_ACTION`.
 
 ## Questions an interviewer might ask
 
