@@ -5,9 +5,9 @@ You type these twelve concepts yourself. Claude sets up the code around them and
 | Concept | Title | Stub location | Phase | Status |
 |---|---|---|---|---|
 | [C01](c01-agent-loop.md) | The agent loop | `src/agent_orchestration/loop.py: run_agent` | 2 | implemented by Claude (2026-12-02) |
-| [C02](c02-tool-dispatch.md) | Tool dispatch | `src/agent_orchestration/tools/dispatch.py: dispatch` | 3 | not started |
-| [C03](c03-tool-schema.md) | Tool schema design | `src/agent_orchestration/tools/schemas.py: edgar_schema` | 3 | not started |
-| [C04](c04-untrusted-tool-output.md) | Untrusted tool output | `src/agent_orchestration/tools/untrusted.py: wrap_result` | 3 | not started |
+| [C02](c02-tool-dispatch.md) | Tool dispatch | `src/agent_orchestration/tools/dispatch.py: dispatch` | 3 | implemented by Claude (2026-12-02) |
+| [C03](c03-tool-schema.md) | Tool schema design | `src/agent_orchestration/tools/schemas.py: edgar_schema` | 3 | implemented by Claude (2026-12-02) |
+| [C04](c04-untrusted-tool-output.md) | Untrusted tool output | `src/agent_orchestration/tools/untrusted.py: wrap_result` | 3 | implemented by Claude (2026-12-02) |
 | [C05](c05-supervisor-handoff.md) | Supervisor handoff | `src/agent_orchestration/supervisor.py: delegate` | 4 | not started |
 | [C06](c06-run-state.md) | Run state | `src/agent_orchestration/state.py: RunState` | 4 | not started |
 | [C07](c07-budget-guardrails.md) | Budget guardrails | `src/agent_orchestration/guardrails.py: check_budget` | 5 | implemented by Claude (2026-12-02) |
