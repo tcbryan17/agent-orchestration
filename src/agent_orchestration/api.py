@@ -428,9 +428,10 @@ def create_app(
         )
 
     async def load_events(run_id: UUID) -> list[Event]:
-        events = await asyncio.to_thread(state.store.events, run_id, -1)
+        # A worker can persist events and leave active during the store read.
         with state.lock:
             starting = run_id in state.active
+        events = await asyncio.to_thread(state.store.events, run_id, -1)
         if not events and not starting:
             raise HTTPException(404, "unknown run")
         return events
