@@ -1,0 +1,115 @@
+name: Merge Dependabot bumps
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+  schedule:
+    # Retry when GitHub is still calculating mergeability after CI completes.
+    - cron: "17 * * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Report eligible pull requests without merging
+        type: boolean
+        default: true
+
+permissions: {}
+
+concurrency:
+  group: merge-dependabot-bumps
+  cancel-in-progress: false
+
+jobs:
+  merge:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_run' ||
+        (github.event.workflow_run.event == 'pull_request' &&
+         github.event.workflow_run.conclusion == 'success' &&
+         github.event.workflow_run.head_repository.full_name == github.repository &&
+         startsWith(github.event.workflow_run.head_branch, 'dependabot/')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: read
+    steps:
+      # Use the GitHub API only. This job never checks out or runs PR code.
+      - name: Squash-merge eligible bumps
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+        run: |
+          pulls="repos/$GITHUB_REPOSITORY/pulls"
+          candidates=$(gh api --method GET "$pulls" --paginate \
+            -f state=open -f base=main -F per_page=100 \
+            --jq '.[] | select(.user.login == "dependabot[bot]") | .number')
+
+          for number in $candidates; do
+            pr=$(gh api "$pulls/$number")
+            head=$(jq -r '.head.sha' <<<"$pr")
+
+            if ! jq -e --arg repo "$GITHUB_REPOSITORY" '
+              .state == "open" and .draft == false and
+              .user.login == "dependabot[bot]" and
+              .base.ref == "main" and .base.repo.full_name == $repo and
+              .head.repo.full_name == $repo and (.head.ref | startswith("dependabot/")) and
+              .mergeable_state == "clean"
+            ' <<<"$pr" >/dev/null; then
+              echo "PR #$number is waiting on GitHub or is outside the merge policy."
+              continue
+            fi
+
+            # A Dependabot PR can have maintainer commits added after it opens.
+            commits=$(gh api "$pulls/$number/commits")
+            if ! jq -e --arg head "$head" '
+              length == 1 and
+              (.[0] | .sha == $head and .author.login == "dependabot[bot]" and
+               .committer.login == "web-flow" and .commit.verification.verified == true and
+               .commit.verification.reason == "valid")
+            ' <<<"$commits" >/dev/null; then
+              echo "PR #$number needs review of its commit history."
+              continue
+            fi
+
+            files=$(gh api --method GET "$pulls/$number/files" -F per_page=100)
+            if ! jq -e --argjson changed "$(jq '.changed_files' <<<"$pr")" '
+              def action_targets($prefix):
+                (.patch // "" | split("\n"))
+                | map(select(startswith($prefix))
+                    | if test("^[+-]\\s*(?:-\\s+)?uses:\\s+[A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+@[0-9a-f]{40}(?:\\s+#.*)?\\s*$")
+                      then .[1:] | sub("@[0-9a-f]{40}.*$"; "")
+                      else null
+                      end);
+
+              def action_pins_only:
+                action_targets("-") as $before | action_targets("+") as $after
+                | ($before | length) > 0
+                  and ($before | length) == .deletions and ($after | length) == .additions
+                  and ($before | all(. != null)) and $before == $after;
+
+              length > 0 and length == $changed and all(.[];
+                .status == "modified" and
+                (.filename == "uv.lock" or .filename == "pyproject.toml" or
+                 ((.filename | test("^\\.github/workflows/[^/]+\\.ya?ml$")) and action_pins_only))
+              )
+            ' <<<"$files" >/dev/null; then
+              echo "PR #$number changes more than dependency files or existing Action pins."
+              continue
+            fi
+
+            if [[ "$DRY_RUN" == "true" ]]; then
+              echo "PR #$number would be squash-merged at $head."
+              continue
+            fi
+
+            # GitHub enforces main's rules. The SHA prevents merging a newer, unreviewed head.
+            if gh api --method PUT "$pulls/$number/merge" \
+              -f merge_method=squash -f sha="$head" --jq '.merged' | grep -qx true; then
+              echo "Squash-merged Dependabot PR #$number."
+            else
+              echo "::warning::GitHub did not merge Dependabot PR #$number. The next run will recheck it."
+            fi
+          done
