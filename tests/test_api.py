@@ -9,6 +9,7 @@ import json
 import time
 from collections.abc import Iterator
 from decimal import Decimal
+from threading import Event as ThreadEvent
 from typing import Any
 from uuid import UUID
 
@@ -17,10 +18,11 @@ from pydantic import SecretStr
 from starlette.testclient import TestClient
 from test_orchestrator import GOOD, REGISTRY, finish_call, pipeline, verdict_call
 
+from agent_orchestration import api
 from agent_orchestration.api import NOTICE, create_app
 from agent_orchestration.audit import verify_chain
 from agent_orchestration.config import Settings
-from agent_orchestration.events import EventType
+from agent_orchestration.events import Event, EventType
 from agent_orchestration.fakes import ScriptedClient
 from agent_orchestration.store import MemoryEventStore
 
@@ -333,6 +335,40 @@ def test_a_crashing_run_is_recorded_as_failed_not_lost() -> None:
         assert last.type is EventType.RUN_FINISHED
         assert last.payload["reason"] == "internal_error"
         assert hh.sse(run_id)[-1]["event"] == "run_finished"
+
+
+def test_run_exists_when_worker_finishes_during_first_read(monkeypatch: pytest.MonkeyPatch) -> None:
+    allow_worker = ThreadEvent()
+    worker_finished = ThreadEvent()
+    execute_run = api._execute_run
+    store = MemoryEventStore()
+    read_events = store.events
+
+    def delayed_run(*args: Any) -> None:
+        assert allow_worker.wait(timeout=5)
+        execute_run(*args)
+        worker_finished.set()
+
+    def read_before_worker_finishes(run_id: UUID, after_seq: int = -1) -> list[Event]:
+        snapshot = read_events(run_id, after_seq)
+        if not snapshot:
+            allow_worker.set()
+            assert worker_finished.wait(timeout=5)
+        return snapshot
+
+    monkeypatch.setattr(api, "_execute_run", delayed_run)
+    monkeypatch.setattr(store, "events", read_before_worker_finishes)
+    app = create_app(
+        make_settings(),
+        store=store,
+        client_factory=lambda: ScriptedClient([]),
+        registry_factory=lambda: REGISTRY,
+    )
+    with TestClient(app) as client:
+        run_id = Harness(client, store).start()
+        response = client.get(f"/runs/{run_id}")
+        assert response.status_code == 200
+        assert client.get(f"/runs/{run_id}").json()["status"] == "failed"
 
 
 def test_keepalive_comment_is_sent_while_waiting() -> None:
