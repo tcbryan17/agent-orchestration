@@ -3,7 +3,7 @@
 Same design as the sibling project `multimodal-doc-rag` (its ratelimit.py), cut down to what
 this API needs. **Per-process**: the counts live in this process's memory, which is correct
 only while the API runs as one machine (ADR 0006 will say so for hosting). A restart forgets
-everyone's counts; the daily spend cap and the Anthropic key's own spend limit still bound
+everyone's counts; the daily spend cap and the OpenRouter key's own spend limit still bound
 the money.
 
 The limiter is a sliding-window log: for each IP we keep the times of its accepted requests

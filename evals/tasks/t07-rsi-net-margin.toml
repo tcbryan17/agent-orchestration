@@ -1,0 +1,9 @@
+id = "t07-rsi-net-margin"
+tier = "calculation"
+verified = false
+prompt = "What was Rush Street Interactive's net margin (net income divided by revenue) in its latest fiscal year? Show the inputs."
+
+[expected]
+net_income = "TODO(owner): verify from XBRL"
+revenue = "TODO(owner): verify from XBRL"
+net_margin_percent = "TODO(owner): compute from the two values above and verify"

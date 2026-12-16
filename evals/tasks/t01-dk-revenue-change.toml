@@ -1,0 +1,11 @@
+id = "t01-dk-revenue-change"
+tier = "single_company"
+verified = false  # the numbers below come from the synthetic fixture; see the note
+prompt = "How did DraftKings' revenue change between its last two fiscal years? Cite the filing."
+
+[expected]
+
+revenue_latest = "1500"  # from the synthetic test fixture; replace with the live filing value
+revenue_prior = "1000"  # from the synthetic test fixture; replace with the live filing value
+# Derived from the two fixture values above: (1500 - 1000) / 1000.
+growth_percent = "50"  # from the synthetic test fixture; replace with the live filing value

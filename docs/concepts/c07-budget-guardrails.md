@@ -44,7 +44,7 @@ Option A (worst case) plus a turn cap, one budget for the whole run, and a hard 
 - Why: it never overshoots the cap, needs no extra API call, and the cost model is code we test. A breach stops the run and records a GUARDRAIL event. It does not ask a human to lift the cap, because lifting caps mid-run is how caps erode.
 - Trades away: runs end a little early, because the worst case rarely happens. `count_tokens` (option B) would be closer but adds a network call per turn.
 - Every agent checks the same run-wide `Spend`. Per-agent slices were rejected: unused slices are wasted and the total is what matters.
-- The limit values are a risk choice: `Limits` defaults are 30 turns, $0.50 and 2 revisions, marked `TODO(human) LIMITS`.
+- The limit values are a risk choice: `Limits` defaults are 30 turns, $0.50 and 2 revisions, marked `LIMITS`.
 
 ## Questions an interviewer might ask
 

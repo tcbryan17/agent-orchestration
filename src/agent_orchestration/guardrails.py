@@ -10,9 +10,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 
-from anthropic.types import MessageParam, ToolParam
-
 from agent_orchestration.events import Event, EventType, TokenUsage
+from agent_orchestration.llm import MessageParam, ToolParam
 from agent_orchestration.pricing import cost_from_usage
 
 
@@ -20,9 +19,7 @@ from agent_orchestration.pricing import cost_from_usage
 class Limits:
     """Hard caps for one run. The README promises a cap on turns and dollars."""
 
-    # TODO(human) LIMITS: how much risk per run. Options: tight (10 turns, $0.10) / balanced
-    # (30 turns, $0.50) / loose (60 turns, $2). Default: balanced, because a supervisor run
-    # uses roughly 15-25 model calls; tune after evals.
+    # Shared by every agent in the run. See docs/concepts/c07-budget-guardrails.md.
     max_turns: int = 30
     max_usd: Decimal = Decimal("0.50")
     max_revisions: int = 2
@@ -78,14 +75,12 @@ def check_budget(spent: Spend, next_call: PlannedCall, limits: Limits) -> Guardr
     2. Dollar cap already reached: `spent.cost_usd >= limits.max_usd` denies.
     3. Worst case for the next call: price the prompt as if every estimated token were input
        and the reply used all of `max_tokens`. If spent plus that worst case would cross the
-       cap, deny. So the cap is never overshot (option C can overshoot by one call).
+       cap, deny. This is a pre-call estimate; the provider key limit backs it up.
 
     The prompt size is estimated without an API call as `len(json) / 3` tokens. English is
     about 4 characters per token, so dividing by 3 deliberately overestimates: a wrong guess
-    then costs a slightly early stop, never an overspend. `pricing.cost_from_usage` already
-    switches to the long-context rate above 100K prompt tokens, so a huge prompt is priced at
-    the higher tier. An unknown model raises KeyError: that is a config error, not a budget
-    decision, so it is allowed to propagate.
+    can still be inaccurate for provider-specific tokenization and formatting. The rate card
+    applies any long-context tier. An unknown model raises KeyError and is a configuration error.
 
     Run-wide, not sliced: every agent checks the same `Spend` built from the whole run's
     events against the same limits. A breach STOPS the run (the loop records a GUARDRAIL
@@ -93,8 +88,6 @@ def check_budget(spent: Spend, next_call: PlannedCall, limits: Limits) -> Guardr
     erode. Rejected: B (count_tokens) adds a network call per turn for a small gain; C
     (post-hoc only) can overshoot; per-agent slices waste unused budget and the sum is what
     matters.
-
-    TODO(human) LIMITS lives on `Limits`; this function only enforces whatever it is given.
 
     Guide: docs/concepts/c07-budget-guardrails.md
     Governance: NIST AI RMF MANAGE (risk treatment); GOVERN (stated risk tolerance).

@@ -11,12 +11,10 @@ from dataclasses import dataclass, field
 from typing import Any, Literal
 from uuid import UUID
 
-from anthropic.types import ToolParam
-
 from agent_orchestration.agents.specs import AgentSpec
 from agent_orchestration.events import Event, EventType
 from agent_orchestration.guardrails import Limits, Spend
-from agent_orchestration.llm import MessagesClient
+from agent_orchestration.llm import MessagesClient, ToolParam
 from agent_orchestration.loop import run_agent
 from agent_orchestration.prompts import load_prompt
 from agent_orchestration.recorder import Recorder
@@ -192,7 +190,7 @@ def next_step(verdict: Verdict, spent: Spend, limits: Limits) -> NextStep:
     revise iff `spent.revisions < limits.max_revisions`. Revisions are bounded by that cap, so
     the loop always ends.
 
-    TODO(human) MAX_REVISIONS_OUTCOME: what happens at the cap. Options: ship_with_caveat (the
+    MAX_REVISIONS_OUTCOME: what happens at the cap. Options: ship_with_caveat (the
     reader gets something, labelled; a weak draft goes out) / fail (nothing unreviewed is
     ever published; the spend is wasted) / escalate (a person decides; needs someone
     available). Default: escalate, because it is the only option that neither publishes

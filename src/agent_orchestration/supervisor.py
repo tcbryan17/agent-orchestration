@@ -10,12 +10,10 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from uuid import UUID
 
-from anthropic.types import ToolParam
-
 from agent_orchestration.agents.specs import AgentSpec
 from agent_orchestration.events import Event, EventType
 from agent_orchestration.guardrails import Limits
-from agent_orchestration.llm import MessagesClient
+from agent_orchestration.llm import MessagesClient, ToolParam
 from agent_orchestration.loop import run_agent
 from agent_orchestration.prompts import load_prompt
 from agent_orchestration.recorder import Recorder

@@ -1,0 +1,9 @@
+id = "t06-dk-operating-margin"
+tier = "calculation"
+verified = false
+prompt = "What was DraftKings' operating margin (operating income divided by revenue) in its latest fiscal year? Show the inputs."
+
+[expected]
+operating_income = "TODO(owner): verify from XBRL"
+revenue = "TODO(owner): verify from XBRL"
+operating_margin_percent = "TODO(owner): compute from the two values above and verify"

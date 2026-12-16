@@ -29,7 +29,9 @@ class RunManifest(BaseModel):
     created_at: AwareDatetime
     git_sha: str | None  # None when git or the repo is unavailable (for example a container)
     python_version: str
-    anthropic_version: str | None
+    model_api: str | None = None
+    httpx2_version: str | None = None
+    anthropic_version: str | None = None  # Legacy manifests can still be read.
     models: dict[str, str]  # agent name -> model id
     prompt_sha256: dict[str, str]  # agent name -> hash of the prompt file's bytes
     tools: dict[str, list[str]]  # agent name -> allowed tool names, sorted
@@ -49,9 +51,9 @@ def git_sha() -> str | None:
     return out.stdout.strip() or None
 
 
-def _anthropic_version() -> str | None:
+def _httpx2_version() -> str | None:
     try:
-        return version("anthropic")
+        return version("httpx2")
     except PackageNotFoundError:
         return None
 
@@ -63,7 +65,8 @@ def build_manifest(*, run_id: UUID, specs: Mapping[str, AgentSpec], limits: Limi
         created_at=datetime.now(UTC),
         git_sha=git_sha(),
         python_version=platform.python_version(),
-        anthropic_version=_anthropic_version(),
+        model_api="openrouter-chat-completions",
+        httpx2_version=_httpx2_version(),
         models={name: s.model for name, s in specs.items()},
         prompt_sha256={name: load_prompt(s.prompt_file).sha256 for name, s in specs.items()},
         tools={name: sorted(s.tools) for name, s in specs.items()},

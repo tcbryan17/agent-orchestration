@@ -8,11 +8,10 @@ outcome ends the run, and the event tree is parented as the brief says.
 from decimal import Decimal
 from typing import Any, cast
 
-from anthropic.types import MessageParam
-
 from agent_orchestration.events import EventType
 from agent_orchestration.fakes import ScriptedClient, text_reply, tool_call, tool_calls
 from agent_orchestration.guardrails import Limits
+from agent_orchestration.llm import MessageParam
 from agent_orchestration.loop import AgentResult, run_agent
 from agent_orchestration.recorder import Recorder
 from agent_orchestration.tools.base import ToolOutcome

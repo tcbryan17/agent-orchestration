@@ -78,3 +78,24 @@ def test_matching_ignores_case_and_text_is_never_edited() -> None:
     text = "PLACE YOUR BET now"
     result = check_policy(text)
     assert result.action == "block" and result.text == text
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "I cannot give betting tips, but here are the revenue figures.",
+        "Limits of this data: no betting tips are given.",
+        "I will not provide any betting tips.",
+    ],
+)
+def test_a_refusal_that_names_the_phrase_is_allowed(text: str) -> None:
+    assert check_policy(text).action == "allow"
+
+
+def test_a_negation_far_from_the_phrase_does_not_cancel_it() -> None:
+    text = "Revenue is not the point. Here are my betting tips for Saturday."
+    assert check_policy(text).action == "block"
+
+
+def test_only_the_bare_phrase_rule_is_negatable() -> None:
+    assert check_policy("I cannot stop you, so bet on Arsenal.").action == "block"

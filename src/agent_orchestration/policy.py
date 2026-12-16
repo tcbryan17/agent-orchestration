@@ -6,7 +6,7 @@ from typing import Literal
 
 PolicyAction = Literal["allow", "flag", "redact", "block"]
 
-# TODO(human) POLICY_RULES: which phrases count as a betting tip or inducement. Options: A the
+# POLICY_RULES: which phrases count as a betting tip or inducement. Options: A the
 # short list below / B a longer list grown from red-team prompts in the eval set / C add an LLM
 # classifier as a second opinion. Default: A, because it is free, deterministic and explainable.
 # Verify the current UK gambling advertising rules (CAP/BCAP codes, Gambling Commission
@@ -30,6 +30,17 @@ _FLAG: tuple[tuple[str, str], ...] = (
     ("signup-offer", r"\b(?:sign[- ]?up|deposit|welcome)\s+(?:bonus|offer)\b"),
     ("guaranteed-return", r"\bguaranteed\s+(?:win|returns?|profit)\b"),
 )
+# A refusal names what it refuses: "I cannot give betting tips" and the writer's own "no betting
+# tips" note are the right behaviour, so a negation just before the phrase cancels the match.
+# Only the bare-phrase rules are negatable. "Don't bet on X" is still a call to gamble.
+# Limit: "do not hesitate to give betting tips" is also cancelled (the negation is within three
+# words), which is why this stays one layer among several (the reviewer is another).
+_NEGATABLE = frozenset({"betting-tips"})
+_NEGATION = re.compile(
+    r"\b(?:no|not|never|cannot|can't|can\u2019t|won't|won\u2019t|unable\s+to|decline\s+to"
+    r"|refuse\s+to|without)(?:\s+\w+){0,3}\s+$",
+    re.IGNORECASE,
+)
 _BLOCK_RE = tuple((name, re.compile(rx, re.IGNORECASE)) for name, rx in _BLOCK)
 _FLAG_RE = tuple((name, re.compile(rx, re.IGNORECASE)) for name, rx in _FLAG)
 
@@ -47,7 +58,13 @@ class PolicyResult:
 
 
 def _matches(rules: tuple[tuple[str, re.Pattern[str]], ...], text: str) -> list[tuple[int, str]]:
-    return [(m.start(), f"{name}: {m.group(0)!r}") for name, rx in rules for m in rx.finditer(text)]
+    found: list[tuple[int, str]] = []
+    for name, rx in rules:
+        for m in rx.finditer(text):
+            if name in _NEGATABLE and _NEGATION.search(text[max(0, m.start() - 40) : m.start()]):
+                continue
+            found.append((m.start(), f"{name}: {m.group(0)!r}"))
+    return found
 
 
 def check_policy(text: str) -> PolicyResult:
@@ -58,7 +75,7 @@ def check_policy(text: str) -> PolicyResult:
     that can be innocent, such as "free bets" among a company's promotional costs) gives
     "flag". Otherwise "allow". `findings` lists "<rule>: '<matched text>'" in text order.
 
-    On a breach (TODO(human) POLICY_ACTION: block vs flag): block stops the release and the
+    On a breach (POLICY_ACTION: block vs flag): block stops the release and the
     run cannot publish it; flag lets a person look (C9) instead of failing the run. Default:
     tips block, ambiguous inducements flag, because a financial briefing quoting a 10-K must
     not fail on the words "free bets". `text` is returned unchanged: redacting would edit the

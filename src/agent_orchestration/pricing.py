@@ -52,6 +52,16 @@ class ModelPricing(BaseModel):
 
 # Strings, not floats, into Decimal: Decimal(0.1) would carry float's rounding error with it.
 PRICING: dict[str, ModelPricing] = {
+    # OpenRouter rate card for pre-call estimates and missing billed cost.
+    # https://openrouter.ai/anthropic/claude-haiku-4.5
+    "anthropic/claude-haiku-4.5": ModelPricing(
+        standard=RateCard(
+            input=Decimal("1"),
+            output=Decimal("5"),
+            cache_write=Decimal("1.25"),
+            cache_read=Decimal("0.10"),
+        ),
+    ),
     "claude-haiku-5-5": ModelPricing(
         standard=RateCard(
             input=Decimal("0.10"),

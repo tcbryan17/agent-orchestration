@@ -314,14 +314,14 @@ def test_daily_spend_cap_returns_429_before_starting_a_run() -> None:
 
 def test_unconfigured_service_is_503_without_leaking_why() -> None:
     def no_key() -> Any:
-        raise RuntimeError("ANTHROPIC_API_KEY is not set")
+        raise RuntimeError("OPENROUTER_API_KEY is not set")
 
     app = create_app(make_settings(), store=MemoryEventStore(), client_factory=no_key)
     with TestClient(app) as client:
         r = client.post("/runs", json=PRESET)
 
         assert r.status_code == 503
-        assert "ANTHROPIC" not in r.text
+        assert "OPENROUTER" not in r.text
 
 
 def test_a_crashing_run_is_recorded_as_failed_not_lost() -> None:

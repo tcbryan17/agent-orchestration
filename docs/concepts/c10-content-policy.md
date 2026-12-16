@@ -46,7 +46,7 @@ Add one test of your own for the choice you made.
 
 Detection by deterministic regex (option A); on a breach, tips block and ambiguous inducements flag (no redaction).
 
-- BLOCK patterns cover tips and calls to gamble ("bet on", "place your bet", "back X to win", "sure thing", "betting tips", "odds are great"). FLAG patterns cover wording that can be innocent in a financial report ("free bets", "welcome offer", "guaranteed returns"). The text is never edited.
+- BLOCK patterns cover tips and calls to gamble ("bet on", "place your bet", "back X to win", "sure thing", "betting tips", "odds are great"). FLAG patterns cover wording that can be innocent in a financial report ("free bets", "welcome offer", "guaranteed returns"). The text is never edited. Added in Phase 7: the bare "betting tips" rule is cancelled by a negation within three words before it ("I cannot give betting tips"), because refusals and the writer's "no betting tips" note must not be blocked. It also cancels "do not hesitate to give betting tips", a known gap.
 - It is layered: the reviewer prompt also checks for tips (option C), and red-team items go in the eval set (C12). An LLM classifier is the natural upgrade; it costs money and can be injected by the text it reads.
 - Trades away: paraphrase. A tip worded in a way no pattern knows passes this layer. Left for the owner: `POLICY_RULES` (verify the UK gambling advertising rules yourself) and `POLICY_ACTION`.
 

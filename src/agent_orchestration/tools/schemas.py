@@ -4,8 +4,7 @@ The schema and description are a prompt: the model reads them to decide when and
 the tool, so how tight they are shapes both errors and flexibility.
 """
 
-from anthropic.types import ToolParam
-
+from agent_orchestration.llm import ToolParam
 from agent_orchestration.tools.edgar import COMPANIES
 
 METRICS = ("revenue", "net_income", "operating_income", "total_assets", "cash")

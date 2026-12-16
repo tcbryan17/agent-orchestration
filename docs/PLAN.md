@@ -1,6 +1,6 @@
 # Build plan
 
-Each phase is one branch and one PR. In the **You type** column are the concepts the owner writes by hand, with guidance. Claude scaffolds everything else.
+The phases below record the original build order. The core concepts are implemented and their original exercises are preserved in the [interview study outline](INTERVIEW-STUDY.md).
 
 ## Architecture
 
@@ -26,7 +26,7 @@ The backend emits the full event format. An export script converts it to the sit
 
 ## Phases
 
-| # | Branch | Goal | You type |
+| # | Branch | Goal | Study topic |
 |---|---|---|---|
 | 0 ✅ | `chore/repo-setup` | CLAUDE.md, settings, CI, secret scan, ADRs 0001–0003 | — (decided branch rules) |
 | 1 ✅ | `feat/event-schema` | Event model and cost tracking | Event schema; `cost_from_usage()` including Haiku's 100K price tier |
@@ -38,7 +38,7 @@ The backend emits the full event format. An export script converts it to the sit
 | 7 | `feat/evals` | 10–15 tasks: success rate, $/task, turns/task, compared with a single-agent baseline | The grading rubric |
 | 8 | `feat/deploy-replay` | Rate-limited deploy, recorded run, site update | — (review) |
 
-**Scaffold status (2026-11-26):** Phases 2–7 are scaffolded (PR #5). The "You type" items are now concepts C1–C12, each a stub with a guide in `docs/concepts/` and skipped tests in `tests/concepts/`. Phase 6 waits for ADR 0005.
+**Current status:** Phases 0–7 have implementations, including the C12 rubric and baseline. Filing-based tasks stay unverified until checked against EDGAR. Phase 8 publication and hosting are pending.
 
 ## Constraints to design around
 - **Models (ADR 0002):** every agent starts on Haiku 5.5 and is upgraded per agent only on eval evidence.
@@ -54,17 +54,17 @@ The backend emits the full event format. An export script converts it to the sit
 
 ## Governance and auditability (cross-cutting, scope expansion)
 Governance runs through every phase rather than being added at the end. The owner wants it to line up with **NIST AI RMF 1.0** (Govern / Map / Measure / Manage), its **Generative AI Profile (NIST AI 600-1)**, and **ISO/IEC 42001** (AI management system). Candidate pieces, to be confirmed at scoping:
-- **Tamper-evident audit trail:** the event log is append-only and hash-chained, so any edit to past events is detectable. *(owner types)*
-- **Provenance:** every figure in a deliverable links to the source document and the tool call that fetched it. The Reviewer rejects claims without a source. *(owner types)*
-- **Policy guardrails:** for example, no betting tips or inducements in a betting-domain deliverable. Red-team prompts go into the eval set. *(owner types)*
+- **Tamper-evident audit trail:** the event log is append-only and hash-chained, so any edit to past events is detectable.
+- **Provenance:** every figure in a deliverable links to the source document and the tool call that fetched it. The Reviewer rejects claims without a source.
+- **Policy guardrails:** for example, no betting tips or inducements in a betting-domain deliverable. Red-team prompts go into the eval set.
 - **Reproducibility record per run:** model IDs, prompt versions, tool versions, settings.
 - **Human approval gate** before a deliverable counts as "published".
-- **Governance documents:** a risk register, a system card, and a controls map from NIST AI RMF subcategories and ISO 42001 requirements to concrete repo artifacts (ADRs, tests, logs, CI). *(owner writes, with guidance)*
+- **Governance documents:** a risk register, a system card, and a controls map from NIST AI RMF subcategories and ISO 42001 requirements to concrete repo artifacts (ADRs, tests, logs, CI).
 
 Mapping practices to a framework shows an approach. It is not certification or a compliance claim.
 
 ## Open decisions
 - ~~Demo task~~: **decided** in ADR 0004. It's a football finance analyst: live SEC XBRL for betting operators and Man Utd (Stage 1), then a human-verified club dataset (Stage 2).
-- **Phase 6 storage:** ADR 0005 (Proposed).
+- **Phase 6 storage:** [ADR 0005](decisions/0005-run-history-storage.md) is accepted.
 - **Hosting:** Render or Fly, decided at Phase 8.
 - **OpenTelemetry:** stretch goal. Our own event log is the trace; OTel export is optional.

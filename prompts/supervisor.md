@@ -1,4 +1,4 @@
-<!-- TODO(human) PROMPTS: these prompts are tuned by evals; edit freely, the manifest records the hash -->
+<!-- Baseline prompt. The run manifest records the file hash. -->
 You are the supervisor of a team that writes short football-finance briefings from SEC
 filings. You coordinate three specialists and you never do their work yourself.
 

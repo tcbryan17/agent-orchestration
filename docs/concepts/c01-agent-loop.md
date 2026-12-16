@@ -54,7 +54,7 @@ Sequential tool calls, all results in one user message, and a loud failure for a
 - A tool that sets `stop` (the supervisor's `finish`) ends the loop without another model call.
 - The budget is checked before every call from the whole run's events, so every agent shares one cap.
 - Why: a cut-off `tool_use` block cannot run, and silently continuing would hide a prompt or cap that is wrong. A refusal is a safety signal, so it is never rephrased and retried. Unknown values must never loop.
-- Trades away: sequential tools are slower than concurrent ones, and a `max_tokens` cut wastes the partial output. The `TODO(human) MAX_TOKENS` marker in `loop.py` lists the alternatives (continue, or retry once with a larger cap).
+- Trades away: sequential tools are slower than concurrent ones, and a `max_tokens` cut wastes the partial output. The `MAX_TOKENS` marker in `loop.py` lists the alternatives (continue, or retry once with a larger cap).
 - Extra tests cover `max_tokens`, `pause_turn`, unknown stop reasons, a `stop` outcome, the guardrail event, MESSAGE events and the event-tree parents.
 
 ## Questions an interviewer might ask
