@@ -7,6 +7,8 @@ without a circular import.
 from dataclasses import dataclass
 from decimal import Decimal
 
+PLACEHOLDER = "TODO(owner)"  # an expected value containing this was never filled in
+
 
 @dataclass(frozen=True)
 class EvalTask:
@@ -16,6 +18,18 @@ class EvalTask:
     prompt: str
     expected: dict[str, str]
     tier: str  # for example "easy", "multi_company", "adversarial"; free text, used in reports
+    # True only when a person has checked the ground truth. `load_tasks` reads it from the
+    # file and defaults to False there (fail safe: a task nobody vouched for is not run).
+    verified: bool = True
+
+    @property
+    def unverified_reason(self) -> str | None:
+        """Why this task must not be scored, or None if its ground truth can be trusted."""
+        if any(PLACEHOLDER in v for v in self.expected.values()):
+            return "placeholder ground truth"
+        if not self.verified:
+            return "ground truth not verified by the owner"
+        return None
 
 
 @dataclass(frozen=True)

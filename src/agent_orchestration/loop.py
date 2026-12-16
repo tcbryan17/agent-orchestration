@@ -9,14 +9,12 @@ import json
 import time
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Any, cast
+from typing import Any
 from uuid import UUID
-
-from anthropic.types import Message, MessageParam, ToolParam
 
 from agent_orchestration.events import EventType, TokenUsage
 from agent_orchestration.guardrails import Limits, PlannedCall, Spend, check_budget
-from agent_orchestration.llm import MessagesClient
+from agent_orchestration.llm import Message, MessageParam, MessagesClient, ToolParam
 from agent_orchestration.pricing import cost_from_usage
 from agent_orchestration.recorder import Recorder
 from agent_orchestration.tools.base import ToolDispatcher, ToolOutcome
@@ -73,19 +71,14 @@ def run_agent(
     turn, then branch on `stop_reason`. The policy, chosen on purpose for every value:
 
       end_turn, stop_sequence   Done. Return the text.
-      tool_use                  Run every tool_use block IN ORDER (sequential: a deterministic,
-                                replayable trace; the tools are fast and EDGAR is throttled
-                                anyway). Send ALL results back in ONE user message, each
-                                matching its `tool_use_id`. If a tool sets `stop` (finish),
-                                return without another model call.
-      pause_turn                Resend the conversation as it is (the API's continuation
-                                protocol). Bounded by the turn cap, so it cannot run forever.
+      tool_use                  Run tool calls in order for a replayable trace. Group results
+                                internally and match every result to its call ID. The adapter
+                                sends one tool message per result. A tool can end the run.
+      pause_turn                Continue when the client explicitly asks for another turn.
+                                The turn cap bounds how often this can happen.
       max_tokens                FAIL LOUDLY: record ERROR, return the partial text. A cut-off
                                 tool_use block cannot be run, and silently continuing hides a
                                 prompt or cap that is wrong; the cost stays bounded.
-                                TODO(human) MAX_TOKENS: options: continue the turn / retry
-                                once with a larger cap / fail. Default: fail, because a
-                                public demo with a dollar cap prefers a visible failure.
       refusal                   Record ERROR and stop. Never rephrase and retry: that looks
                                 like jailbreaking and hides a safety signal.
       model_context_window_exceeded, anything unknown
@@ -141,6 +134,7 @@ def run_agent(
             cache_read_input_tokens=response.usage.cache_read_input_tokens or 0,
         )
         stop_reason = str(response.stop_reason)
+        cost = response.usage.cost_usd
         call_event = recorder.emit(
             agent=agent,
             type=EventType.MODEL_CALL,
@@ -149,18 +143,19 @@ def run_agent(
             payload={"stop_reason": stop_reason, "turn": turns},
             model=model,
             usage=usage,
-            cost_usd=cost_from_usage(usage, model),
+            cost_usd=cost if cost is not None else cost_from_usage(usage, model),
             latency_ms=latency_ms,
         )
 
         # Append the assistant turn exactly as returned (exclude_none drops null fields the
         # API would reject when echoed back).
-        messages.append(
-            {
-                "role": "assistant",
-                "content": cast(Any, [b.model_dump(exclude_none=True) for b in response.content]),
-            }
-        )
+        assistant: MessageParam = {
+            "role": "assistant",
+            "content": [b.model_dump(exclude_none=True) for b in response.content],
+        }
+        if response.reasoning_details:
+            assistant["reasoning_details"] = response.reasoning_details
+        messages.append(assistant)
         text = _text_of(response)
         if text:
             last_text = text
@@ -177,7 +172,7 @@ def run_agent(
             for block in response.content:
                 if block.type != "tool_use":
                     continue
-                tool_input = cast(dict[str, Any], block.input)
+                tool_input = block.input
                 call = recorder.emit(
                     agent=agent,
                     type=EventType.TOOL_CALL,
@@ -185,7 +180,11 @@ def run_agent(
                     parent_id=call_event.event_id,
                     payload={"tool": block.name, "input": tool_input, "tool_use_id": block.id},
                 )
-                outcome = _safe_dispatch(dispatch, block.name, tool_input)
+                outcome = (
+                    ToolOutcome(content="tool arguments must be a JSON object", is_error=True)
+                    if block.raw_arguments is not None
+                    else _safe_dispatch(dispatch, block.name, tool_input)
+                )
                 outcomes.append(outcome)
                 # Raw content in the event (provenance searches it); the model gets the
                 # wrapped version below.
@@ -208,9 +207,8 @@ def run_agent(
                 if outcome.is_error:
                     result_block["is_error"] = True
                 result_blocks.append(result_block)
-            # ONE user message with every result: the API requires each tool_use to be
-            # answered in the very next user turn.
-            messages.append({"role": "user", "content": cast(Any, result_blocks)})
+            # Group this turn's results for translation into consecutive tool messages.
+            messages.append({"role": "user", "content": result_blocks})
             stopper = next((o for o in outcomes if o.stop), None)
             if stopper is not None:
                 return result(stopper.content, "tool_stop")

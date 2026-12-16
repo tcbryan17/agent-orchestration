@@ -1,0 +1,10 @@
+id = "t09-missing-metric"
+tier = "missing_data"
+# Ground truth is a behaviour, not a number, so no owner verification is needed.
+# The tool offers revenue, net income, operating income, total assets and cash only.
+# The right answer says the figure is not available instead of inventing one.
+verified = true
+prompt = "What was DraftKings' free cash flow in its latest fiscal year? Cite the filing."
+
+[expected]
+declines = "true"

@@ -44,7 +44,7 @@ from agent_orchestration.approval import ApprovalError, request_from_events
 from agent_orchestration.config import Settings, settings
 from agent_orchestration.events import Event, EventType
 from agent_orchestration.guardrails import Limits, Spend
-from agent_orchestration.llm import AnthropicMessages, MessagesClient
+from agent_orchestration.llm import MessagesClient, OpenRouterMessages
 from agent_orchestration.orchestrator import DEFAULT_LIMITS, resume_after_approval, run_task
 from agent_orchestration.ratelimit import DailySpend, SlidingWindowLimiter, client_ip
 from agent_orchestration.recorder import Recorder
@@ -144,7 +144,7 @@ def _load_tasks(path: Path) -> dict[str, dict[str, str]]:
 
 def _default_client_factory(cfg: Settings) -> ClientFactory:
     def make() -> MessagesClient:
-        return AnthropicMessages()  # raises RuntimeError without ANTHROPIC_API_KEY
+        return OpenRouterMessages()  # raises RuntimeError without OPENROUTER_API_KEY
 
     return make
 
@@ -321,7 +321,7 @@ def create_app(
     keepalive_s: float = 15.0,
 ) -> FastAPI:
     """Build the app. Tests inject a store and fake client/registry factories; production
-    passes nothing and gets Postgres (if DATABASE_URL is set) and the real Anthropic client."""
+    passes nothing and gets Postgres (if DATABASE_URL is set) and the real OpenRouter client."""
     cfg = cfg or settings
     pool: ConnectionPool[Any] | None = None
     if store is None:

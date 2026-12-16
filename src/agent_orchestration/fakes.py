@@ -11,7 +11,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from anthropic.types import Message, MessageParam, TextBlock, ToolParam, ToolUseBlock, Usage
+from agent_orchestration.llm import Message, MessageParam, TextBlock, ToolParam, ToolUseBlock, Usage
 
 StopReason = Literal[
     "end_turn",
@@ -73,15 +73,11 @@ def make_message(
     output_tokens: int = 20,
     model: str = "claude-haiku-5-5",
 ) -> Message:
-    """Build an API response the way the SDK would parse it."""
+    """Build a response at the model client boundary."""
     return Message(
-        id="msg_fake",
-        type="message",
-        role="assistant",
         model=model,
         content=list(content),
         stop_reason=stop_reason,
-        stop_sequence=None,
         usage=Usage(input_tokens=input_tokens, output_tokens=output_tokens),
     )
 

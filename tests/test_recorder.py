@@ -2,13 +2,13 @@ from decimal import Decimal
 from uuid import UUID
 
 import pytest
-from anthropic.types import MessageParam
 
 from agent_orchestration import llm
 from agent_orchestration.config import settings
 from agent_orchestration.events import Event, EventType
 from agent_orchestration.fakes import ScriptedClient, text_reply, tool_call
 from agent_orchestration.guardrails import Spend
+from agent_orchestration.llm import MessageParam
 from agent_orchestration.recorder import MemorySink, Recorder
 
 RUN_ID = UUID("00000000-0000-4000-8000-000000000002")
@@ -64,9 +64,9 @@ def test_scripted_client_fails_loudly_when_script_runs_out() -> None:
 
 
 def test_real_client_fails_fast_without_a_key(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(settings, "anthropic_api_key", None)
-    with pytest.raises(RuntimeError, match="ANTHROPIC_API_KEY"):
-        llm.AnthropicMessages()
+    monkeypatch.setattr(settings, "openrouter_api_key", None)
+    with pytest.raises(RuntimeError, match="OPENROUTER_API_KEY"):
+        llm.OpenRouterMessages()
 
 
 def test_events_are_frozen() -> None:

@@ -1,6 +1,6 @@
 # Governance documents
 
-These are templates for you to fill in as the project grows. Nothing here claims a control exists. A row only moves to "implemented" when you can point at a file, a test or a log that proves it.
+These documents record implementation evidence and open governance checks. Mark a control implemented only when a file, test or log supports it.
 
 | File | What it is | Fill it in when |
 |---|---|---|

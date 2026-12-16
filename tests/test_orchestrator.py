@@ -8,13 +8,13 @@ from decimal import Decimal
 from typing import Any
 
 import pytest
-from anthropic.types import Message, TextBlock, ToolUseBlock
 
 from agent_orchestration.approval import ApprovalError
 from agent_orchestration.audit import AuditChainSink, verify_chain
 from agent_orchestration.events import Event, EventType
 from agent_orchestration.fakes import ScriptedClient, make_message, text_reply, tool_call
 from agent_orchestration.guardrails import Limits, Spend
+from agent_orchestration.llm import Message, TextBlock, ToolUseBlock
 from agent_orchestration.orchestrator import RunOutcome, resume_after_approval, run_task
 from agent_orchestration.recorder import Recorder
 from agent_orchestration.state import RunState

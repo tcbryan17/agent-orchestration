@@ -17,7 +17,7 @@ from agent_orchestration.recorder import Recorder
 
 ApprovalStatus = Literal["requested", "approved", "denied", "expired"]
 
-# TODO(human) APPROVAL_TTL: how long a request waits for a person. Options: 1 day (stale
+# APPROVAL_TTL: how long a request waits for a person. Options: 1 day (stale
 # drafts disappear) / 7 days / no expiry (a forgotten request waits forever). Default: 7 days,
 # because the owner reviews on weekends and an expired request only costs a new run.
 APPROVAL_TTL = timedelta(days=7)
@@ -66,7 +66,7 @@ def request_approval(
     Where a person signs off (option B): before publishing, and on escalation (max revisions
     reached, a policy flag, a guardrail stop with a draft). Not before every handoff: that
     makes a person the bottleneck, which defeats the point of agents. The orchestrator decides
-    when to call this; TODO(human) APPROVAL_POINTS: where approval is required. Options: A only
+    when to call this; APPROVAL_POINTS: where approval is required. Options: A only
     before publishing / B publishing plus exceptions (default: one gate, and a person handles
     the cases the machine could not settle) / C before every handoff.
 

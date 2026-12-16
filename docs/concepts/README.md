@@ -1,8 +1,10 @@
 # Concept guides
 
-You type these twelve concepts yourself. Claude sets up the code around them and leaves a stub with a `TODO(human)`. Each guide lays out the options, what the tests check, and the questions an interviewer is likely to ask. The guides do not pick an option. You pick, then you write the code.
+All twelve concepts are implemented. The guides explain the alternatives and link to code
+and acceptance tests. The [interview study outline](../INTERVIEW-STUDY.md) records the
+decisions and the code paths to revisit in a future interactive walkthrough.
 
-| Concept | Title | Stub location | Phase | Status |
+| Concept | Title | Implementation | Phase | Status |
 |---|---|---|---|---|
 | [C01](c01-agent-loop.md) | The agent loop | `src/agent_orchestration/loop.py: run_agent` | 2 | implemented by Claude (2026-12-02) |
 | [C02](c02-tool-dispatch.md) | Tool dispatch | `src/agent_orchestration/tools/dispatch.py: dispatch` | 3 | implemented by Claude (2026-12-02) |
@@ -15,14 +17,10 @@ You type these twelve concepts yourself. Claude sets up the code around them and
 | [C09](c09-human-approval.md) | Human approval gate | `src/agent_orchestration/approval.py` | 5 | implemented by Claude (2026-12-02) |
 | [C10](c10-content-policy.md) | Content policy | `src/agent_orchestration/policy.py: check_policy` | 5 | implemented by Claude (2026-12-02) |
 | [C11](c11-audit-provenance.md) | Audit trail and provenance | `src/agent_orchestration/audit.py: chain_hash, canonical_bytes, verify_chain; src/agent_orchestration/provenance.py: check_claims` | 4-6 | implemented by Claude (2026-12-02) |
-| [C12](c12-eval-rubric.md) | Eval rubric | `src/agent_orchestration/evals/rubric.py: score` | 7 | not started |
+| [C12](c12-eval-rubric.md) | Eval rubric | `src/agent_orchestration/evals/rubric.py: score` | 7 | implemented by Claude (2026-12-02) |
 
 ## How to use a guide
-1. Read the guide before you open the stub. Make sure you can explain each option in your own words.
-2. Choose an option. If the guide says the choice is architectural, write an ADR first (see `docs/decisions/README.md`).
-3. Type the code in the stub. Ask Claude to explain anything you do not follow.
-4. Open the matching `tests/concepts/test_cNN_*.py` and delete the `pytestmark` line. Run `uv run pytest tests/concepts`. The tests check invariants only, so passing does not prove your choice is a good one.
-5. Update the status in the table above and the stub's docstring.
-6. Fill in the matching rows in `docs/governance/controls-map.md` with real evidence, and only then change a status from planned.
 
-Every concept has its acceptance tests in `tests/concepts/`, skipped until you switch them on.
+Read the decision and alternatives, then step through the implementation with the matching
+test in `tests/concepts/`. Run `uv run pytest tests/concepts` to check all twelve concepts.
+Use the interview questions in each guide to prepare the later walkthrough.

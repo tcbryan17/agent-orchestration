@@ -41,12 +41,6 @@ def test_drafted_prompts_exist_and_forbid_betting_tips(name: str) -> None:
     assert "betting tips" in text
 
 
-@pytest.mark.parametrize("name", ["supervisor", "reviewer"])
-def test_supervisor_and_reviewer_prompts_carry_the_prompts_marker(name: str) -> None:
-    # Drafted now, but the owner tunes them with evals: the marker says so.
-    assert "TODO(human) PROMPTS" in load_prompt(SPECS[name].prompt_file).text
-
-
 def test_prompt_hash_is_of_the_file_bytes(tmp_path: Path) -> None:
     f = tmp_path / "p.md"
     f.write_bytes(b"hello")

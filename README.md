@@ -14,7 +14,7 @@ A supervisor agent breaks a business task into steps and delegates to specialist
 | Reviewer | Critique, send back or approve | — |
 
 ## Stack
-Python 3.12 · a hand-rolled agent loop on the `anthropic` SDK ([ADR 0001](docs/decisions/0001-hand-rolled-agent-loop.md)) · Claude Haiku 5.5 by default, upgraded per agent only on eval evidence ([ADR 0002](docs/decisions/0002-haiku-first-models.md)) · FastAPI with Server-Sent Events · Postgres for run history
+Python 3.12 · a hand-rolled agent loop using OpenRouter Chat Completions ([ADR 0007](docs/decisions/0007-openrouter-chat-completions.md)) · Claude Haiku 4.5 by default · FastAPI with Server-Sent Events · Postgres for run history
 
 ## Event stream (used by the site)
 ```
@@ -30,8 +30,29 @@ uv run pytest && uv run mypy src tests && uv run ruff check .
 All changes go through a branch, a PR and green CI ([ADR 0003](docs/decisions/0003-public-repo-and-branch-rules.md)). Decisions are recorded in [`docs/decisions/`](docs/decisions/).
 
 ## Guardrails
-- A hard cap on agent turns and dollars per run
+- A hard cap on agent turns and a pre-call spend check backed by a provider key limit
 - A rate-limited public demo, plus a "bring your own task" option only for allowlisted visitors
 
+## Run the API and evals
+
+Create a project-scoped OpenRouter key with a credit limit. Set `OPENROUTER_API_KEY`
+and `SEC_USER_AGENT` using [.env.example](.env.example), then start the API.
+
+```bash
+uv run uvicorn agent_orchestration.api:app
+uv run python scripts/run_eval.py --dry-run
+```
+
+The API can use an in-memory store for development. Set `DATABASE_URL` to persist history.
+Real evals are opt-in via `--system both --max-usd 2` and require the same keys in GitHub Actions.
+They skip any tasks with unverified filing values. See the [eval guide](evals/README.md).
+
 ## Status
-Phase 1 (event schema and cost tracking) is complete. Phases 2 to 7 are scaffolded: the plumbing is built and each core concept is a stub I write by hand, with a guide in [docs/concepts/](docs/concepts/) and acceptance tests in `tests/concepts/`. Next is C1, the agent loop. The demo task is a **football finance analyst** comparing Premier League clubs and sports-betting operators from their public filings ([ADR 0004](docs/decisions/0004-demo-task-and-data-sources.md)). Plan: [docs/PLAN.md](docs/PLAN.md). Governance: [docs/governance/](docs/governance/).
+
+The agent pipeline, approval gate, API, Postgres history, and eval rubric are implemented.
+The 12-task suite includes a single-agent baseline. The filing-based cases still need source
+verification before a full evaluation, and the project has no live evaluation results here.
+
+The original implementation exercises and walkthrough topics are indexed in the
+[interview study outline](docs/INTERVIEW-STUDY.md). See [governance](docs/governance/)
+for the risk and control records.
