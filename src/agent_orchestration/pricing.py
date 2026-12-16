@@ -50,6 +50,25 @@ class ModelPricing(BaseModel):
     long_context: LongContextPricing | None = None
 
 
+# Rates from ADR 0002, also used for the OpenRouter model slug.
+_HAIKU_55 = ModelPricing(
+    standard=RateCard(
+        input=Decimal("0.10"),
+        output=Decimal("0.50"),
+        cache_write=Decimal("0.125"),
+        cache_read=Decimal("0.01"),
+    ),
+    long_context=LongContextPricing(
+        threshold=100_000,
+        rates=RateCard(
+            input=Decimal("0.50"),
+            output=Decimal("2.50"),
+            cache_write=Decimal("0.625"),
+            cache_read=Decimal("0.05"),
+        ),
+    ),
+)
+
 # Strings, not floats, into Decimal: Decimal(0.1) would carry float's rounding error with it.
 PRICING: dict[str, ModelPricing] = {
     # OpenRouter rate card for pre-call estimates and missing billed cost.
@@ -62,23 +81,8 @@ PRICING: dict[str, ModelPricing] = {
             cache_read=Decimal("0.10"),
         ),
     ),
-    "claude-haiku-5-5": ModelPricing(
-        standard=RateCard(
-            input=Decimal("0.10"),
-            output=Decimal("0.50"),
-            cache_write=Decimal("0.125"),
-            cache_read=Decimal("0.01"),
-        ),
-        long_context=LongContextPricing(
-            threshold=100_000,
-            rates=RateCard(
-                input=Decimal("0.50"),
-                output=Decimal("2.50"),
-                cache_write=Decimal("0.625"),
-                cache_read=Decimal("0.05"),
-            ),
-        ),
-    ),
+    "claude-haiku-5-5": _HAIKU_55,
+    "anthropic/claude-haiku-5.5": _HAIKU_55,
 }
 
 

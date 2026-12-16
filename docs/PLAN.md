@@ -41,7 +41,7 @@ The backend emits the full event format. An export script converts it to the sit
 **Current status:** Phases 0–7 have implementations, including the C12 rubric and baseline. Filing-based tasks stay unverified until checked against EDGAR. Phase 8 publication and hosting are pending.
 
 ## Constraints to design around
-- **Models (ADR 0002):** every agent starts on Haiku 5.5 and is upgraded per agent only on eval evidence.
+- **Models ([ADR 0008](decisions/0008-haiku-55-default.md)):** every agent starts on Haiku 5.5 via OpenRouter and is upgraded per agent only on eval evidence.
 - **Handoffs:** the supervisor's delegation must work with `tool_choice: auto`, strict tool schemas and prompt steering. Forced tool choice isn't available on every model, so don't depend on it.
 - **Append-only history:** workers get a fresh `messages` list and never an edited copy of the supervisor's.
 - **The loop must handle** `end_turn`, `tool_use`, `max_tokens`, `refusal` and `pause_turn`.

@@ -93,6 +93,7 @@ def run_task(
     registry: Mapping[str, ToolFn],
     specs: Mapping[str, AgentSpec] = SPECS,
     limits: Limits = DEFAULT_LIMITS,
+    public: bool = False,
 ) -> RunOutcome:
     """Run one task end to end. Returns awaiting_approval or failed, never "finished":
     only a person's answer (`resume_after_approval`) finishes a run."""
@@ -101,9 +102,10 @@ def run_task(
         type=EventType.RUN_STARTED,
         text=task,
         payload={
+            "public": public,
             "manifest": build_manifest(
                 run_id=recorder.run_id, specs=specs, limits=limits
-            ).model_dump(mode="json")
+            ).model_dump(mode="json"),
         },
     )
     latest: dict[str, WorkerResult] = {}  # worker name -> its most recent result
@@ -177,9 +179,10 @@ def run_task(
             )
         # (b) provenance
         unsupported = check_claims(report, recorder.events)
+        blocked = policy.action == "block" or bool(unsupported)
 
         # (c) a deterministic failure needs no model's opinion (and saves a call)
-        if policy.action == "block" or unsupported:
+        if blocked:
             notes = "; ".join(
                 [*(f"content policy: {f}" for f in policy.findings if policy.action == "block")]
                 + [f"{u.reason} (in: {u.claim})" for u in unsupported]
@@ -224,7 +227,7 @@ def run_task(
                 f"The release check asked for a revision: {verdict.notes}. Fix it (delegate "
                 "again if needed), then call finish again."
             )
-        if step == "escalate":
+        if step == "escalate" and not blocked:
             request = request_approval(
                 recorder=recorder,
                 deliverable=report,
@@ -233,16 +236,17 @@ def run_task(
             )
             waiting.append(request)
             return ToolOutcome("escalated to a person for a decision", stop=True)
+        failure = "release_checks_failed" if step == "escalate" else step
         ended.append(
             recorder.emit(
                 agent="system",
                 type=EventType.RUN_FINISHED,
-                text=f"run failed: {step}",
+                text=f"run failed: {failure}",
                 parent_id=call.event_id,
-                payload={"status": "failed", "reason": step},
+                payload={"status": "failed", "reason": failure},
             )
         )
-        return ToolOutcome(f"run failed: {step}", is_error=True, stop=True)
+        return ToolOutcome(f"run failed: {failure}", is_error=True, stop=True)
 
     tools: dict[str, ToolFn] = {f"delegate_{w}": delegate_to(w) for w in WORKER_ORDER}
     tools["finish"] = finish
@@ -293,6 +297,11 @@ def resume_after_approval(
     A denial is final (no automatic revise). An expired request fails the run and the
     `ApprovalError` is re-raised so the caller can tell the person.
     """
+    if approved and (
+        check_policy(request.deliverable).action == "block"
+        or check_claims(request.deliverable, recorder.events)
+    ):
+        raise ApprovalError("report does not pass the current release checks")
     try:
         resolve_approval(
             recorder=recorder, request=request, approver=approver, approved=approved, note=note

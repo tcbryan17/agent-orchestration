@@ -41,7 +41,7 @@ Under Claude Code's Bash sandbox, `uv` can't write its usual cache, so prefix co
 ## Conventions
 - Python 3.12, managed by `uv`, src layout: `src/agent_orchestration/`.
 - Model calls use OpenRouter Chat Completions through the hand-rolled loop and local `MessagesClient` contract (ADR 0007).
-- Every agent defaults to `anthropic/claude-haiku-4.5`. Models are set per agent. A model change needs a matching budget rate card and evaluation evidence.
+- Every agent defaults to `anthropic/claude-haiku-5.5` (ADR 0008). Models are set per agent. A model change needs a matching budget rate card and evaluation evidence.
 - The event schema is a contract with the portfolio site's replay. Change both together.
 
 ## Current status

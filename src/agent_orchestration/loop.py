@@ -167,7 +167,7 @@ def run_agent(
             return result(text, stop_reason)
 
         if stop_reason == "tool_use":
-            outcomes: list[ToolOutcome] = []
+            stopper: ToolOutcome | None = None
             result_blocks: list[dict[str, Any]] = []
             for block in response.content:
                 if block.type != "tool_use":
@@ -180,12 +180,18 @@ def run_agent(
                     parent_id=call_event.event_id,
                     payload={"tool": block.name, "input": tool_input, "tool_use_id": block.id},
                 )
-                outcome = (
-                    ToolOutcome(content="tool arguments must be a JSON object", is_error=True)
-                    if block.raw_arguments is not None
-                    else _safe_dispatch(dispatch, block.name, tool_input)
-                )
-                outcomes.append(outcome)
+                if stopper is not None:
+                    outcome = ToolOutcome(
+                        content="tool skipped because the run ended", is_error=True
+                    )
+                elif block.raw_arguments is not None:
+                    outcome = ToolOutcome(
+                        content="tool arguments must be a JSON object", is_error=True
+                    )
+                else:
+                    outcome = _safe_dispatch(dispatch, block.name, tool_input)
+                    if outcome.stop:
+                        stopper = outcome
                 # Raw content in the event (provenance searches it); the model gets the
                 # wrapped version below.
                 recorder.emit(
@@ -209,7 +215,6 @@ def run_agent(
                 result_blocks.append(result_block)
             # Group this turn's results for translation into consecutive tool messages.
             messages.append({"role": "user", "content": result_blocks})
-            stopper = next((o for o in outcomes if o.stop), None)
             if stopper is not None:
                 return result(stopper.content, "tool_stop")
             continue

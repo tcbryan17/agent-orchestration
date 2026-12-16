@@ -1,13 +1,15 @@
 """SEC EDGAR `companyfacts` client: structured XBRL numbers for one company.
 
 WHY a client class: the SEC asks every caller to identify itself with a User-Agent and to stay
-under 10 requests/second, and filings never change once filed, so we throttle politely and
-cache on disk. That also keeps tests and replays offline and free.
+under 10 requests/second. Company facts can be updated, so we share a throttle and keep a
+short-lived memory and disk cache.
 """
 
 import json
 import time
 from pathlib import Path
+from tempfile import NamedTemporaryFile
+from threading import Lock
 from typing import Any
 
 import httpx2
@@ -20,6 +22,7 @@ COMPANIES: dict[str, int] = {
 }
 ANNUAL_FORMS = frozenset({"10-K", "20-F"})
 _MIN_INTERVAL_S = 0.1  # 10 requests per second at most
+_CACHE_TTL_S = 6 * 60 * 60
 
 
 class EdgarClient:
@@ -37,6 +40,8 @@ class EdgarClient:
         self._cache_dir = cache_dir
         self._http = http or httpx2.Client(timeout=30)
         self._last_request = 0.0
+        self._lock = Lock()
+        self._fresh: dict[int, tuple[float, dict[str, Any]]] = {}
 
     def _throttle(self) -> None:
         wait = _MIN_INTERVAL_S - (time.monotonic() - self._last_request)
@@ -45,21 +50,44 @@ class EdgarClient:
         self._last_request = time.monotonic()
 
     def company_facts(self, cik: int) -> dict[str, Any]:
-        """Return the company's full XBRL facts, from the cache when we already have them."""
+        """Reuse fresh facts and coalesce concurrent refreshes in this process."""
+        with self._lock:
+            entry = self._fresh.get(cik)
+            if entry is not None and time.monotonic() < entry[0]:
+                return entry[1]
+            data, ttl = self._load_facts(cik)
+            self._fresh[cik] = (time.monotonic() + ttl, data)
+            return data
+
+    def _load_facts(self, cik: int) -> tuple[dict[str, Any], float]:
         cache_file = self._cache_dir / f"CIK{cik:010d}.json"
-        if cache_file.exists():
-            cached: dict[str, Any] = json.loads(cache_file.read_text())
-            return cached
+        try:
+            ttl = _CACHE_TTL_S - max(0, time.time() - cache_file.stat().st_mtime)
+            if ttl > 0:
+                cached = json.loads(cache_file.read_text())
+                if isinstance(cached, dict):
+                    return cached, ttl
+        except (FileNotFoundError, ValueError):
+            pass
         self._throttle()
         response = self._http.get(
             f"https://data.sec.gov/api/xbrl/companyfacts/CIK{cik:010d}.json",
             headers={"User-Agent": self._user_agent},
+            timeout=30,
         )
         response.raise_for_status()
         data: dict[str, Any] = response.json()
         self._cache_dir.mkdir(parents=True, exist_ok=True)
-        cache_file.write_text(json.dumps(data))
-        return data
+        # Atomic replace keeps the old file readable until the new one is complete.
+        with NamedTemporaryFile(mode="w", encoding="utf-8", dir=self._cache_dir, delete=False) as f:
+            temporary = Path(f.name)
+            try:
+                json.dump(data, f)
+                f.close()
+                temporary.replace(cache_file)
+            finally:
+                temporary.unlink(missing_ok=True)
+        return data, _CACHE_TTL_S
 
 
 def annual_values(

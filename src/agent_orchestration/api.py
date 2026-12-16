@@ -28,12 +28,14 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from decimal import Decimal
+from functools import cache
 from pathlib import Path
 from threading import Lock
-from typing import Any
+from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import FastAPI, Header, HTTPException, Query, Request
+import httpx2
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 from psycopg_pool import ConnectionPool, PoolTimeout
@@ -130,7 +132,7 @@ class AppState:
     executor: ThreadPoolExecutor
     keepalive_s: float
     limits: Limits = DEFAULT_LIMITS
-    active: set[UUID] = field(default_factory=set)
+    active: dict[UUID, bool] = field(default_factory=dict)  # run ID -> public
     lock: Lock = field(default_factory=Lock)  # guards `active`
     approval_lock: Lock = field(default_factory=Lock)  # one approval at a time
 
@@ -142,30 +144,13 @@ def _load_tasks(path: Path) -> dict[str, dict[str, str]]:
     return {t["id"]: t for t in data.get("task", [])}
 
 
-def _default_client_factory(cfg: Settings) -> ClientFactory:
-    def make() -> MessagesClient:
-        return OpenRouterMessages()  # raises RuntimeError without OPENROUTER_API_KEY
-
-    return make
-
-
-def _default_registry_factory(cfg: Settings) -> RegistryFactory:
-    def make() -> Mapping[str, ToolFn]:
-        # EdgarClient raises RuntimeError without SEC_USER_AGENT.
-        return default_registry(EdgarClient(cfg.sec_user_agent, cfg.edgar_cache_dir))
-
-    return make
-
-
 # --- hardening middleware (patterns from multimodal-doc-rag, ADR 0023 there) ---------------
 
 
 class BodySizeLimit:
     """Refuse oversized request bodies before anything reads them (413).
 
-    A plain ASGI middleware, so it runs before FastAPI parses JSON. It decides from
-    `Content-Length` alone; a body-carrying request without one gets 411. The server's HTTP
-    parser stops at the declared length, so the header cannot understate the body.
+    Check the declared size and verify what arrives at the ASGI boundary before parsing.
     """
 
     BODY_METHODS = frozenset({"POST", "PUT", "PATCH"})
@@ -175,22 +160,50 @@ class BodySizeLimit:
         self.max_bytes = max_bytes
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] == "http" and scope["method"] in self.BODY_METHODS:
-            raw = dict(scope["headers"]).get(b"content-length")
-            if raw is None:
-                await JSONResponse({"detail": "Content-Length required"}, 411)(scope, receive, send)
+        if scope["type"] != "http" or scope["method"] not in self.BODY_METHODS:
+            await self.app(scope, receive, send)
+            return
+        raw = dict(scope["headers"]).get(b"content-length")
+        if raw is None:
+            await JSONResponse({"detail": "Content-Length required"}, 411)(scope, receive, send)
+            return
+        try:
+            length = int(raw)
+        except ValueError:
+            length = -1
+        if length < 0:
+            await JSONResponse({"detail": "bad Content-Length"}, 400)(scope, receive, send)
+            return
+        if length > self.max_bytes:
+            await JSONResponse({"detail": "request body too large"}, 413)(scope, receive, send)
+            return
+
+        body = bytearray()
+        while True:
+            message = await receive()
+            if message["type"] == "http.disconnect":
                 return
-            try:
-                length = int(raw)
-            except ValueError:
-                length = -1
-            if length < 0:
-                await JSONResponse({"detail": "bad Content-Length"}, 400)(scope, receive, send)
-                return
-            if length > self.max_bytes:
+            chunk = message.get("body", b"")
+            if len(body) + len(chunk) > self.max_bytes:
                 await JSONResponse({"detail": "request body too large"}, 413)(scope, receive, send)
                 return
-        await self.app(scope, receive, send)
+            body.extend(chunk)
+            if not message.get("more_body", False):
+                break
+        if len(body) != length:
+            await JSONResponse({"detail": "bad Content-Length"}, 400)(scope, receive, send)
+            return
+
+        delivered = False
+
+        async def read_once() -> Message:
+            nonlocal delivered
+            if delivered:
+                return await receive()
+            delivered = True
+            return {"type": "http.request", "body": bytes(body), "more_body": False}
+
+        await self.app(scope, read_once, send)
 
 
 # The API returns JSON and an event stream, never HTML for a browser, so it can forbid
@@ -218,6 +231,8 @@ class SecurityHeaders:
             await self.app(scope, receive, send)
             return
         extra = list(SECURITY_HEADERS)
+        if scope["path"] == "/runs" or scope["path"].startswith("/runs/"):
+            extra.append((b"cache-control", b"no-store"))
         if scope["path"] not in DOCS_PATHS:
             extra.append(STRICT_CSP)
 
@@ -227,6 +242,32 @@ class SecurityHeaders:
             await send(message)
 
         await self.app(scope, receive, send_with_headers)
+
+
+class StreamLimit:
+    """Bound simultaneous SSE responses for the lifetime of the ASGI request."""
+
+    def __init__(self, app: ASGIApp, capacity: int) -> None:
+        self.app = app
+        self.slots = asyncio.Semaphore(capacity)
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if not (
+            scope["type"] == "http"
+            and scope["method"] == "GET"
+            and scope["path"].startswith("/runs/")
+            and scope["path"].endswith("/events")
+        ):
+            await self.app(scope, receive, send)
+            return
+        if self.slots.locked():
+            response = JSONResponse(
+                {"detail": "too many event streams"}, 503, headers={"Retry-After": "5"}
+            )
+            await response(scope, receive, send)
+            return
+        async with self.slots:
+            await self.app(scope, receive, send)
 
 
 # --- request models -------------------------------------------------------------------------
@@ -272,9 +313,18 @@ def _unauthorized(detail: str) -> HTTPException:
     return HTTPException(401, detail, headers={"WWW-Authenticate": "Bearer"})
 
 
-def _frame(event: Event) -> str:
+def _frame(event: Event, *, include_trace: bool) -> str:
     """One SSE message. `id` is the seq, which is what the browser sends back as
     Last-Event-ID on reconnect. The JSON has no raw newlines, so it fits one `data:` line."""
+    if not include_trace:
+        payload: dict[str, Any] = {}
+        if event.type in (EventType.APPROVAL, EventType.RUN_FINISHED):
+            payload["status"] = event.payload.get("status")
+        if event.type is EventType.RUN_FINISHED and payload.get("status") == "finished":
+            payload["report"] = event.payload.get("report")
+        event = event.model_copy(
+            update={"text": event.type.value.replace("_", " "), "payload": payload}
+        )
     return f"id: {event.seq}\nevent: {event.type.value}\ndata: {event.model_dump_json()}\n\n"
 
 
@@ -285,18 +335,25 @@ def _execute_run(
     client: MessagesClient,
     registry: Mapping[str, ToolFn],
     reserved: Decimal,
+    public: bool,
 ) -> None:
     """The worker thread body. Never raises: a crash becomes a failed run in the log."""
     actual = Decimal(0)
     try:
         outcome = run_task(
-            task=task, client=client, recorder=recorder, registry=registry, limits=state.limits
+            task=task,
+            client=client,
+            recorder=recorder,
+            registry=registry,
+            limits=state.limits,
+            public=public,
         )
         actual = outcome.cost_usd
     except Exception as exc:
         # Log only the exception type: messages can carry request content (task text).
         logger.error("run %s crashed: %s", recorder.run_id, type(exc).__name__)
-        actual = Spend.from_events(recorder.events).cost_usd
+        # The upstream POST could have been charged even if it returned no usage.
+        actual = max(reserved, Spend.from_events(recorder.events).cost_usd)
         try:
             recorder.emit(
                 agent="system",
@@ -305,11 +362,13 @@ def _execute_run(
                 payload={"status": "failed", "reason": "internal_error"},
             )
         except Exception as inner:
-            logger.error("run %s: could not record the failure: %s", recorder.run_id, inner)
+            logger.error(
+                "run %s: could not record failure: %s", recorder.run_id, type(inner).__name__
+            )
     finally:
         state.spend.settle(reserved, actual)
         with state.lock:
-            state.active.discard(recorder.run_id)
+            state.active.pop(recorder.run_id, None)
 
 
 def create_app(
@@ -332,12 +391,22 @@ def create_app(
             store = PostgresEventStore(pool)
         else:
             store = MemoryEventStore()
+    http = httpx2.Client()
+
+    @cache
+    def model_client() -> MessagesClient:
+        return OpenRouterMessages(http, cfg=cfg)
+
+    @cache
+    def tool_registry() -> Mapping[str, ToolFn]:
+        return default_registry(EdgarClient(cfg.sec_user_agent, cfg.edgar_cache_dir, http))
+
     state = AppState(
         cfg=cfg,
         store=store,
         broker=RunBroker(),
-        client_factory=client_factory or _default_client_factory(cfg),
-        registry_factory=registry_factory or _default_registry_factory(cfg),
+        client_factory=client_factory or model_client,
+        registry_factory=registry_factory or tool_registry,
         tasks=_load_tasks(cfg.demo_tasks_path),
         limiter=SlidingWindowLimiter(cfg.rate_limit_runs_per_hour, 3600.0),
         spend=DailySpend(Decimal(str(cfg.daily_spend_cap_usd))),
@@ -352,7 +421,8 @@ def create_app(
         try:
             yield
         finally:
-            state.executor.shutdown(wait=False, cancel_futures=True)
+            await asyncio.to_thread(state.executor.shutdown, cancel_futures=True)
+            http.close()
             if pool is not None:
                 pool.close()
 
@@ -386,6 +456,8 @@ def create_app(
             # Free text is the injection and cost risk, so it is for allowlisted visitors.
             if not _token_matches(_bearer(request), cfg.run_api_token):
                 raise _unauthorized("free-text tasks need a valid bearer token")
+            if len(body.task) > cfg.max_task_chars:
+                raise HTTPException(422, "task is too long")
             task = body.task
         else:
             preset = state.tasks.get(body.task_id or "")
@@ -419,26 +491,43 @@ def create_app(
 
         loop = asyncio.get_running_loop()
         recorder = Recorder(sinks=[StoreSink(state.store), BrokerSink(loop, state.broker)])
+        public = body.task is None
         with state.lock:
-            state.active.add(recorder.run_id)
-        state.executor.submit(_execute_run, state, recorder, task, client, registry, reserved)
+            state.active[recorder.run_id] = public
+        try:
+            state.executor.submit(
+                _execute_run, state, recorder, task, client, registry, reserved, public
+            )
+        except RuntimeError:
+            with state.lock:
+                state.active.pop(recorder.run_id, None)
+            state.spend.settle(reserved, Decimal(0))
+            raise HTTPException(503, "run service unavailable") from None
         return JSONResponse(
             {"run_id": str(recorder.run_id), "status": "running", "notice": NOTICE},
             status_code=202,
         )
 
-    async def load_events(run_id: UUID) -> list[Event]:
+    def can_read_trace(request: Request) -> bool:
+        token = _bearer(request)
+        return _token_matches(token, cfg.run_api_token) or _token_matches(token, cfg.admin_token)
+
+    async def load_events(run_id: UUID, *, include_trace: bool) -> list[Event]:
         # A worker can persist events and leave active during the store read.
         with state.lock:
-            starting = run_id in state.active
+            active_public = state.active.get(run_id)
         events = await asyncio.to_thread(state.store.events, run_id, -1)
-        if not events and not starting:
+        if not events and active_public is None:
+            raise HTTPException(404, "unknown run")
+        # Old records lack a visibility marker. Require authentication for those too.
+        public = events[0].payload.get("public") is True if events else active_public
+        if not public and not include_trace:
             raise HTTPException(404, "unknown run")
         return events
 
     @app.get("/runs/{run_id}")
-    async def get_run(run_id: UUID) -> dict[str, Any]:
-        run = RunState.from_events(await load_events(run_id))
+    async def get_run(run_id: UUID, request: Request) -> dict[str, Any]:
+        run = RunState.from_events(await load_events(run_id, include_trace=can_read_trace(request)))
         spent = run.spend
         return {
             "run_id": str(run_id),
@@ -454,9 +543,18 @@ def create_app(
             "notice": NOTICE,
         }
 
+    async def event_queue(run_id: UUID) -> AsyncIterator[asyncio.Queue[Event]]:
+        queue = state.broker.subscribe(run_id)
+        try:
+            yield queue
+        finally:
+            state.broker.unsubscribe(run_id, queue)
+
     @app.get("/runs/{run_id}/events")
     async def stream_events(
         run_id: UUID,
+        request: Request,
+        queue: Annotated[asyncio.Queue[Event], Depends(event_queue)],
         after: int | None = Query(default=None, ge=-1),
         last_event_id: str | None = Header(default=None),
     ) -> StreamingResponse:
@@ -466,11 +564,12 @@ def create_app(
                 cursor = int(last_event_id) if last_event_id is not None else -1
             except ValueError:
                 raise HTTPException(400, "Last-Event-ID must be an event seq number") from None
-        await load_events(run_id)  # 404 for an unknown run, before the stream starts
+        include_trace = can_read_trace(request)
+        stored = await load_events(run_id, include_trace=include_trace)
         return StreamingResponse(
-            _stream(state, run_id, cursor),
+            _stream(state, run_id, cursor, stored, queue, include_trace=include_trace),
             media_type="text/event-stream",
-            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+            headers={"X-Accel-Buffering": "no"},
         )
 
     @app.post("/runs/{run_id}/approvals/{request_id}")
@@ -487,6 +586,7 @@ def create_app(
     # Middleware added later wraps the earlier ones: CORS is outermost, so even a 413 or 429
     # carries CORS headers the browser can read; then security headers; then the body cap.
     app.add_middleware(BodySizeLimit, max_bytes=cfg.max_body_bytes)
+    app.add_middleware(StreamLimit, capacity=cfg.max_event_streams)
     app.add_middleware(SecurityHeaders)
     origins = cfg.cors_origin_list
     if origins:
@@ -546,7 +646,15 @@ def _resolve(
     }
 
 
-async def _stream(state: AppState, run_id: UUID, after: int) -> AsyncIterator[str]:
+async def _stream(
+    state: AppState,
+    run_id: UUID,
+    after: int,
+    stored: list[Event],
+    queue: asyncio.Queue[Event],
+    *,
+    include_trace: bool,
+) -> AsyncIterator[str]:
     """Replay stored events after `after`, then stream live ones, then close.
 
     Order matters: subscribe BEFORE reading the store. An event emitted in between then
@@ -557,46 +665,41 @@ async def _stream(state: AppState, run_id: UUID, after: int) -> AsyncIterator[st
     stopped emitting. Closing right at the approval request would lose the events recorded just
     after it (the `finish` tool result), so we drain until the worker is done.
     """
-    queue = state.broker.subscribe(run_id)
-    try:
-        stored = await asyncio.to_thread(state.store.events, run_id, -1)
-        last = after
-        for event in stored:
-            if event.seq > after:
-                yield _frame(event)
-                last = event.seq
-        # Derived from the whole log, so an old, already answered request cannot end a stream.
-        closing = RunState.from_events(stored).status in ("awaiting_approval", "finished", "failed")
-        while True:
-            if closing:
-                with state.lock:
-                    working = run_id in state.active
-                if not working:
-                    await asyncio.sleep(0)  # let publishes already scheduled by the worker run
-                    while not queue.empty():
-                        event = queue.get_nowait()
-                        if event.seq > last:
-                            yield _frame(event)
-                            last = event.seq
-                    return
-            try:
-                event = await asyncio.wait_for(queue.get(), 0.05 if closing else state.keepalive_s)
-            except TimeoutError:
-                if closing:
-                    continue
-                with state.lock:
-                    if run_id not in state.active:
-                        return  # the worker is gone and nothing more will arrive
-                yield ": keep-alive\n\n"  # also lets the server notice a closed connection
-                continue
-            if event.seq <= last:
-                continue
-            yield _frame(event)
+    last = after
+    for event in stored:
+        if event.seq > after:
+            yield _frame(event, include_trace=include_trace)
             last = event.seq
-            if is_pause_or_end(event):
-                closing = True
-    finally:
-        state.broker.unsubscribe(run_id, queue)
+    # Derived from the whole log, so an old, already answered request cannot end a stream.
+    closing = RunState.from_events(stored).status in ("awaiting_approval", "finished", "failed")
+    while True:
+        if closing:
+            with state.lock:
+                working = run_id in state.active
+            if not working:
+                await asyncio.sleep(0)  # let publishes already scheduled by the worker run
+                while not queue.empty():
+                    event = queue.get_nowait()
+                    if event.seq > last:
+                        yield _frame(event, include_trace=include_trace)
+                        last = event.seq
+                return
+        try:
+            event = await asyncio.wait_for(queue.get(), 0.05 if closing else state.keepalive_s)
+        except TimeoutError:
+            if closing:
+                continue
+            with state.lock:
+                if run_id not in state.active:
+                    return  # the worker is gone and nothing more will arrive
+            yield ": keep-alive\n\n"  # also lets the server notice a closed connection
+            continue
+        if event.seq <= last:
+            continue
+        yield _frame(event, include_trace=include_trace)
+        last = event.seq
+        if is_pause_or_end(event):
+            closing = True
 
 
 app = create_app()

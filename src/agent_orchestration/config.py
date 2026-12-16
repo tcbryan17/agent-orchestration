@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from pydantic import SecretStr
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -21,7 +21,7 @@ class Settings(BaseSettings):
 
     # Haiku-first policy (docs/decisions/0002): every agent starts on Haiku and is upgraded
     # individually only when an eval shows the cheaper model is the bottleneck.
-    default_model: str = "anthropic/claude-haiku-4.5"
+    default_model: str = "anthropic/claude-haiku-5.5"
 
     # --- Phase 6: API, storage and hardening (docs/decisions/0005) ---
     # Postgres for run history. None means an in-memory store (runs vanish on restart), which
@@ -51,6 +51,7 @@ class Settings(BaseSettings):
     trusted_proxy_hops: int = 0
     # Runs in flight at once (a worker thread each). More are refused with 503.
     max_active_runs: int = 4
+    max_event_streams: int = Field(default=64, ge=1)
     # RETENTION: how long run history is kept. Options: 7 days / 30 days / 90 days.
     # Default: 30 days, because the demo only needs recent runs and task text may hold personal
     # data (storage limitation, GDPR Art. 5(1)(e)). Purge with scripts/purge_runs.py.

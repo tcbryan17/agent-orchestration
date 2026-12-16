@@ -2,15 +2,50 @@
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from decimal import Decimal
+from uuid import UUID
 
 from agent_orchestration.events import Event, EventType
 from agent_orchestration.figures import extract_figures, sentence_of, source_values
+from agent_orchestration.tools.calculator import operands
 
-# Tools whose output counts as evidence. A `delegate_*` result is a worker's PROSE and a
-# reviewer's verdict is opinion: letting either "support" a figure would let a model vouch for
-# its own invention. Allowlist, not denylist: a tool added later is not evidence until added
-# here (fails safe: a figure is then reported unsupported, never silently accepted).
-DATA_TOOLS = frozenset({"edgar_company_facts", "calculator", "build_table"})
+_CONVERSION_FACTORS = frozenset(
+    Decimal(n) for n in (1, 10, 100, 1_000, 1_000_000, 1_000_000_000, 1_000_000_000_000)
+)
+
+
+def _evidence_values(events: Sequence[Event]) -> set[Decimal]:
+    calls: dict[UUID, Event] = {}
+    values: set[Decimal] = set()
+    for event in events:
+        if event.type is EventType.TOOL_CALL:
+            calls[event.event_id] = event
+        if (
+            event.type is not EventType.TOOL_RESULT
+            or event.payload.get("is_error")
+            or event.parent_id is None
+        ):
+            continue
+        call = calls.get(event.parent_id)
+        if call is None:
+            continue
+        tool = call.payload.get("tool")
+        if tool == "edgar_company_facts":
+            values.update(source_values(event.text))
+        elif tool == "calculator":
+            inputs = call.payload.get("input")
+            expression = inputs.get("expression") if isinstance(inputs, dict) else None
+            if not isinstance(expression, str):
+                continue
+            try:
+                numbers = operands(expression)
+            except ValueError:
+                continue
+            # A calculation must use earlier evidence, even if all its literals are scales.
+            magnitudes = {abs(value) for value in values}
+            if numbers & magnitudes and numbers <= magnitudes | _CONVERSION_FACTORS:
+                values.update(source_values(event.text.rpartition("=")[2]))
+    return values
 
 
 @dataclass(frozen=True)
@@ -24,41 +59,19 @@ class UnsupportedClaim:
 def check_claims(report: str, events: Sequence[Event]) -> list[UnsupportedClaim]:
     """List the figures in `report` that no tool result in `events` supports (C11).
 
-    How it works (option: match numbers at the written precision, no markup): every figure in
-    the report is extracted (`figures.extract_figures`: currency, thousands commas, decimals,
-    k/m/bn/tn scales, percentages; years, dates, accession numbers and tiny counts are
-    skipped). The sources are every number in the text of the non-error TOOL_RESULT events
-    (EDGAR, calculator and table output). A figure is supported if some source rounds, at the
-    precision the figure was written, to the same value, so "$4.8bn" passes against
-    4,767,698,000 and an invented "$9.9bn" does not. Percentages match either as a percent or
-    as a ratio times 100. Decimal throughout, rounded half up.
+    Evidence starts with SEC tool results. A calculator result counts if every operand
+    traces to prior evidence or a conversion factor, and at least one operand traces to
+    evidence. A formatted table repeats model input, so it adds no evidence.
 
-    Why this way: the writer needs no special markup (a small model forgets markers), and
-    checking at the written precision accepts honest rounding but rejects invented figures.
-    Rejected: inline markers (depend on writer compliance) and a structured claims list (the
-    prose and the list can disagree).
-
-    Limits: it checks that a figure APPEARS in a source, not that the sentence interprets it
-    fairly (the wrong year or company with a right-looking number passes), and the calculator
-    echoes whatever numbers the analyst types into it. Those judgements are the reviewer's
-    (C8). Only results of data tools count as sources (`DATA_TOOLS`), not worker prose. A
-    report with no figures has no unsupported claims.
+    Matching allows rounding at the reported precision and percentages expressed as ratios.
+    The reviewer still checks what the figure means, including units, company and period.
+    A report with no numeric claims has no unsupported claims.
 
     Guide: docs/concepts/c11-audit-provenance.md
     Governance: NIST AI 600-1 information integrity and confabulation; ISO/IEC 42001 data
     provenance.
     """
-    by_id = {e.event_id: e for e in events}
-
-    def is_evidence(e: Event) -> bool:
-        if e.type is not EventType.TOOL_RESULT or e.payload.get("is_error", False):
-            return False
-        call = by_id.get(e.parent_id) if e.parent_id else None
-        # A result whose call is in the log must come from a data tool. A bare result with no
-        # call (a unit test, or a log cut short) is taken as it is.
-        return call is None or call.payload.get("tool") in DATA_TOOLS
-
-    sources = [v for e in events if is_evidence(e) for v in source_values(e.text)]
+    sources = list(_evidence_values(events))
     return [
         UnsupportedClaim(
             claim=sentence_of(report, f.start),

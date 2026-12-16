@@ -20,11 +20,25 @@ _BINARY: dict[type[ast.operator], Callable[[Decimal, Decimal], Decimal]] = {
 
 def calculate(expression: str) -> Decimal:
     """Evaluate `expression`; raise ValueError for anything outside plain arithmetic."""
+    return _eval(_parse(expression))
+
+
+def _parse(expression: str) -> ast.expr:
+    if len(expression) > 1000:
+        raise ValueError("arithmetic expression is too long")
     try:
-        tree = ast.parse(expression.strip(), mode="eval")
+        return ast.parse(expression.strip(), mode="eval").body
     except SyntaxError as exc:
-        raise ValueError(f"not a valid arithmetic expression: {expression!r}") from exc
-    return _eval(tree.body)
+        raise ValueError("not a valid arithmetic expression") from exc
+
+
+def operands(expression: str) -> set[Decimal]:
+    """Numeric literals in a calculator expression that already passed validation."""
+    return {
+        Decimal(str(node.value))
+        for node in ast.walk(_parse(expression))
+        if isinstance(node, ast.Constant) and type(node.value) in (int, float)
+    }
 
 
 def _eval(node: ast.expr) -> Decimal:

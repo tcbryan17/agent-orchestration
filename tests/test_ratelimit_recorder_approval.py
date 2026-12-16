@@ -41,7 +41,11 @@ def test_daily_spend_reserves_settles_and_resets() -> None:
     assert spend.reserve(Decimal("0.60"))
     assert spend.seconds_until_reset() == 3600
     clock[0] += timedelta(hours=2)  # past midnight UTC
-    assert spend.spent == Decimal(0)
+    assert spend.spent == Decimal("0.60")  # in-flight work still counts
+    assert not spend.reserve(Decimal("0.50"))
+    spend.settle(Decimal("0.60"), Decimal("0.20"))
+    assert spend.spent == Decimal("0.20")
+    assert spend.reserve(Decimal("0.80"))
 
 
 def test_from_events_seeds_memory_and_continues_seq_without_resending() -> None:
