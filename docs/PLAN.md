@@ -49,8 +49,8 @@ The backend emits the full event format. An export script converts it to the sit
 
 ## CI/CD
 - **PR → CI:** ruff, format check, mypy (strict), pytest with a fake client (no key, no spend), and a gitleaks secret scan.
-- **Evals:** a manually triggered workflow with the API key stored as a GitHub secret and a hard cost cap. Never runs automatically.
-- **Merge to `main`:** deploy, with secrets stored on the hosting platform only.
+- **Evals:** a manually triggered workflow with the API key stored as a GitHub secret. Its suite budget is checked between tasks. Never runs automatically.
+- **Deployment:** Phase 8 will add hosting and deployment. Production secrets belong in the hosting platform's secret store.
 
 ## Governance and auditability (cross-cutting, scope expansion)
 Governance runs through every phase rather than being added at the end. The owner wants it to line up with **NIST AI RMF 1.0** (Govern / Map / Measure / Manage), its **Generative AI Profile (NIST AI 600-1)**, and **ISO/IEC 42001** (AI management system). Candidate pieces, to be confirmed at scoping:

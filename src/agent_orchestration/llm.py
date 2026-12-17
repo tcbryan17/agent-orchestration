@@ -178,7 +178,11 @@ class OpenRouterMessages:
             "model": model,
             "max_tokens": max_tokens,
             "messages": _chat_history(system, messages),
-            "provider": {"data_collection": "deny", "require_parameters": bool(tools)},
+            "provider": {
+                "zdr": True,
+                "data_collection": "deny",
+                "require_parameters": bool(tools),
+            },
         }
         if tools:
             payload["tools"] = [

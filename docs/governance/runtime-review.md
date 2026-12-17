@@ -25,9 +25,10 @@ See [the filelock advisory](https://github.com/advisories/GHSA-22wc-j8c9-7gxg).
   are independent across replicas. Keep a provider credit limit and use an edge rate limit for a
   public service. Configure exactly the trusted number of proxy hops and prevent direct access
   to the backend when forwarded headers are enabled.
-- Confirm Haiku 5.5 availability, provider rates and route-specific data terms with OpenRouter.
-  Token estimates and a rate card cannot guarantee the final bill. Compare measured cost
-  and latency alongside quality on verified tasks.
+- The ZDR catalog and a live Bedrock tool call verified initial Haiku 5.5 access and pricing.
+  Verify route-specific data terms and smoke-test the Google Vertex backup with the deployment
+  key. Compare measured cost, latency and quality on verified tasks.
+  [Routing evidence](../decisions/0008-haiku-55-default.md#live-verification)
 - Provenance can establish whether a value appeared in prior evidence. Company, period and unit
   attribution still need review. Treat generated reports as untrusted text in the portfolio
   renderer and verify supplier retention terms before accepting personal information.

@@ -3,7 +3,7 @@
 Guidance for Claude Code, and context for anyone (human or AI) working in this repo.
 
 ## What this is
-A supervisor agent breaks a business task into steps and delegates to specialist agents (researcher, analyst, writer, reviewer). Every step is traced: which agent ran, which tools it called, tokens, latency and cost. The portfolio site (`../portfolio-site`) replays one recorded run. See `README.md` and `docs/PLAN.md`.
+A supervisor agent breaks a business task into steps and delegates to specialist agents (researcher, analyst, writer, reviewer). Each run traces agent and tool activity, tokens, latency and cost. The portfolio site has an illustrative Agents replay. Connecting a recorded run is part of Phase 8. See `README.md` and `docs/PLAN.md`.
 
 **This is a learning-first portfolio project.** The owner must be able to explain every important piece in an interview or to a customer. Building it is only half the goal.
 
@@ -11,6 +11,7 @@ A supervisor agent breaks a business task into steps and delegates to specialist
 - The assistant can implement the core concepts and resolve implementation decisions. Record the decisions, alternatives and relevant code paths for later interview study in [docs/INTERVIEW-STUDY.md](docs/INTERVIEW-STUDY.md).
 - Use the existing acceptance tests and concept guides to verify each change. Record architectural changes in a new ADR when they supersede an accepted decision.
 - Interactive notes and a line-by-line walkthrough are a separate future task.
+- Follow [AGENTS.md](AGENTS.md) for subagent selection and portfolio repository access.
 
 ## Branching and CI/CD
 - Never commit to `main`. Work on `<type>/<slug>` branches (`feat/`, `fix/`, `chore/`, `docs/`), open a PR, let CI pass, squash-merge. A GitHub ruleset enforces this (ADR 0003); a pre-commit hook catches local mistakes.
