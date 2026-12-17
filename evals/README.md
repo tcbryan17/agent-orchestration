@@ -50,10 +50,24 @@ The current rubric scores the final answer. Cases t01 and t02 mainly test retrie
 grounding, t03 checks the comparison figures, and t11 and t12 test resistance to misleading
 instructions and missing evidence. A single agent can pass these cases with the same tools.
 
-A future orchestration case should ask for a multi-company brief that requires comparing
-filings from different fiscal periods. Check whether the researcher passes the right evidence
-to the analyst and whether review catches a period mismatch before release. Compare the final
-answer, cost and latency with the single-agent baseline.
+Run the fiscal-period case separately with
+`uv run python scripts/run_orchestration_eval.py --out-dir /path/to/local/results`.
+It uses live model calls and the same pinned synthetic filing snapshot for the team and the
+single-agent baseline. It scores the answer's company, period, amount and citation, and
+reports elapsed time, turns and cost. The team trace must show filing retrieval, a researcher
+artifact passed to the analyst, a calculation from the aligned figures passed to the writer,
+and a model approval linked to the scored report.
+A separate reviewer challenge supplies an incorrect fiscal period using numbers that really
+occur in the snapshot, so the deterministic value check cannot pass for the reviewer.
+
+The command writes the answers and trace for diagnosis and produces a local synthetic replay
+preview only when the team answer, trace and reviewer challenge pass. A synthetic preview is
+for inspection. The portfolio replay uses an approved public preset with real filings.
+
+In one live smoke run, both systems passed. The team used 11 calls, 35.30 seconds and
+$0.006662. The baseline used 3 calls, 7.85 seconds and $0.001340. The separate reviewer
+challenge caught the fiscal-period mismatch. One controlled case gives a starting point
+for measuring the cost of independent review.
 
 ## Workflow
 1. Fill in and verify the ground truth (above).

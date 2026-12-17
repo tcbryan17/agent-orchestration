@@ -94,12 +94,13 @@ def test_an_artifact_cannot_close_its_own_block() -> None:
 
 def test_handoff_event_records_worker_brief_and_artifact_names() -> None:
     rec = Recorder()
+    source = rec.emit(agent="researcher", type=EventType.TOOL_RESULT, text="a source")
     delegate(
         client=ScriptedClient([text_reply("ok")]),
         recorder=rec,
         worker=SPECS["analyst"],
         brief="Compute growth.",
-        artifacts=[Artifact(name="researcher", content="c")],
+        artifacts=[Artifact(name="researcher", content="c", source_event_ids=(source.event_id,))],
         limits=Limits(),
         parent_id=None,
     )
@@ -108,6 +109,7 @@ def test_handoff_event_records_worker_brief_and_artifact_names() -> None:
         "worker": "analyst",
         "brief": "Compute growth.",
         "artifacts": ["researcher"],
+        "artifact_sources": {"researcher": [str(source.event_id)]},
     }
     assert handoff.text == "to analyst: Compute growth."
 

@@ -1,6 +1,6 @@
 """Provenance (C11): can every figure in a deliverable be traced to a tool result?"""
 
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 from uuid import UUID
@@ -14,9 +14,8 @@ _CONVERSION_FACTORS = frozenset(
 )
 
 
-def _evidence_values(events: Sequence[Event]) -> set[Decimal]:
+def _tool_results(events: Sequence[Event]) -> Iterator[tuple[Event, Event]]:
     calls: dict[UUID, Event] = {}
-    values: set[Decimal] = set()
     for event in events:
         if event.type is EventType.TOOL_CALL:
             calls[event.event_id] = event
@@ -29,6 +28,23 @@ def _evidence_values(events: Sequence[Event]) -> set[Decimal]:
         call = calls.get(event.parent_id)
         if call is None:
             continue
+        yield call, event
+
+
+def filing_evidence(events: Sequence[Event]) -> tuple[str, ...]:
+    """Give review the same structured filing excerpts the researcher received."""
+    return tuple(
+        dict.fromkeys(
+            event.text
+            for call, event in _tool_results(events)
+            if call.payload.get("tool") == "edgar_company_facts" and event.payload.get("source")
+        )
+    )
+
+
+def _evidence_values(events: Sequence[Event]) -> set[Decimal]:
+    values: set[Decimal] = set()
+    for call, event in _tool_results(events):
         tool = call.payload.get("tool")
         if tool == "edgar_company_facts":
             values.update(source_values(event.text))

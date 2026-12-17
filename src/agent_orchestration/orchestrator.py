@@ -32,7 +32,7 @@ from agent_orchestration.loop import run_agent
 from agent_orchestration.manifest import build_manifest
 from agent_orchestration.policy import check_policy
 from agent_orchestration.prompts import load_prompt
-from agent_orchestration.provenance import check_claims
+from agent_orchestration.provenance import check_claims, filing_evidence
 from agent_orchestration.recorder import Recorder
 from agent_orchestration.reviewer import Verdict, next_step, record_verdict, review
 from agent_orchestration.supervisor import Artifact, WorkerResult, delegate, supervisor_tools
@@ -204,6 +204,7 @@ def run_task(
                 deliverable=report,
                 parent_id=call.event_id,
                 findings=flags,
+                evidence=filing_evidence(recorder.events),
                 limits=limits,
             )
             review_event = _latest(recorder, EventType.REVIEW)

@@ -13,6 +13,7 @@ its extra calls?
 
 from collections.abc import Callable, Mapping
 from pathlib import Path
+from time import monotonic
 
 from agent_orchestration.agents.specs import SPECS, AgentSpec
 from agent_orchestration.config import settings
@@ -38,6 +39,8 @@ def multi_agent_system(
     registry: Mapping[str, ToolFn],
     limits: Limits = DEFAULT_LIMITS,
     specs: Mapping[str, AgentSpec] = SPECS,
+    *,
+    capture_trace: bool = False,
 ) -> System:
     """The supervisor team, run through `orchestrator.run_task`.
 
@@ -46,6 +49,7 @@ def multi_agent_system(
     """
 
     def run(prompt: str) -> SystemOutput:
+        started = monotonic()
         recorder = Recorder()  # a fresh run, and a fresh event log, per task
         outcome = run_task(
             task=prompt,
@@ -60,6 +64,8 @@ def multi_agent_system(
             text=(outcome.report or "") if produced else "",
             cost_usd=outcome.cost_usd,
             turns=outcome.turns,
+            latency_ms=round((monotonic() - started) * 1000),
+            events=tuple(recorder.events) if capture_trace else (),
         )
 
     return run
@@ -79,6 +85,7 @@ def single_agent_system(
     prompt = load_prompt(BASELINE_PROMPT).text
 
     def run(task: str) -> SystemOutput:
+        started = monotonic()
         recorder = Recorder()
         result = run_agent(
             client=client,
@@ -95,7 +102,10 @@ def single_agent_system(
         spent = Spend.from_events(recorder.events)
         clean = result.stop_reason in ("end_turn", "stop_sequence")
         return SystemOutput(
-            text=result.text if clean else "", cost_usd=spent.cost_usd, turns=spent.turns
+            text=result.text if clean else "",
+            cost_usd=spent.cost_usd,
+            turns=spent.turns,
+            latency_ms=round((monotonic() - started) * 1000),
         )
 
     return run

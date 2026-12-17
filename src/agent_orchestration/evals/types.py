@@ -7,6 +7,8 @@ without a circular import.
 from dataclasses import dataclass
 from decimal import Decimal
 
+from agent_orchestration.events import Event
+
 PLACEHOLDER = "TODO(owner)"  # an expected value containing this was never filled in
 
 
@@ -39,6 +41,8 @@ class SystemOutput:
     text: str
     cost_usd: Decimal
     turns: int
+    latency_ms: int = 0
+    events: tuple[Event, ...] = ()
 
 
 @dataclass(frozen=True)

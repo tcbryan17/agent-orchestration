@@ -13,7 +13,7 @@ figure does not. All arithmetic is Decimal, rounded half up, never float.
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import ROUND_HALF_UP, Decimal, localcontext
 
 _SCALES = {
     "k": Decimal(10) ** 3,
@@ -69,7 +69,15 @@ class Figure:
             # A percent may be written as 30% where the tool gave 30 or the ratio 0.30.
             for candidate in (s, s * 100) if self.percent else (s,):
                 # abs on both sides: "a loss of 1.2bn" matches a source of -1.2bn.
-                scaled = (abs(candidate) / self.scale).quantize(quantum, rounding=ROUND_HALF_UP)
+                with localcontext() as context:
+                    # Reports can use more decimal places than Decimal's default precision.
+                    integer_digits = max(1, candidate.adjusted() - self.scale.adjusted() + 1)
+                    context.prec = max(
+                        context.prec,
+                        len(candidate.as_tuple().digits),
+                        integer_digits + self.decimals + 1,
+                    )
+                    scaled = (abs(candidate) / self.scale).quantize(quantum, rounding=ROUND_HALF_UP)
                 if scaled == target:
                     return True
         return False

@@ -143,7 +143,15 @@ def delegate(
         type=EventType.HANDOFF,
         text=f"to {worker.name}: {brief[:200]}",
         parent_id=parent_id,
-        payload={"worker": worker.name, "brief": brief, "artifacts": [a.name for a in artifacts]},
+        payload={
+            "worker": worker.name,
+            "brief": brief,
+            "artifacts": [artifact.name for artifact in artifacts],
+            "artifact_sources": {
+                artifact.name: [str(source) for source in artifact.source_event_ids]
+                for artifact in artifacts
+            },
+        },
     )
     task = "\n\n".join([brief, *(_artifact_block(a) for a in artifacts)])
     result = run_agent(

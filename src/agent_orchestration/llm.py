@@ -182,6 +182,8 @@ class OpenRouterMessages:
                 "zdr": True,
                 "data_collection": "deny",
                 "require_parameters": bool(tools),
+                "sort": "price",
+                "allow_fallbacks": True,
             },
         }
         if tools:

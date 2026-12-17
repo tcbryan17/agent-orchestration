@@ -39,11 +39,6 @@ UNITS = ("USD", "GBP", "EUR")
 YEARS_KEPT = 5
 
 
-def _plain(value: Any) -> str:
-    """A number without exponent notation, exactly as filed."""
-    return format(Decimal(str(value)), "f")
-
-
 def edgar_tool(client: EdgarClient) -> ToolFn:
     """Build the `edgar_company_facts` tool function around an EDGAR client."""
 
@@ -95,8 +90,8 @@ def _found(
         # The label is the year the period ends in, not the filing's `fy` field, which is the
         # fiscal year of the filing that reported it and so is wrong for prior-year figures.
         lines.append(
-            f"FY{p['end'][:4]} (period end {p['end']}): {_plain(p['value'])} {unit} "
-            f"[{p['form']}, accn {p['accn']}, filed {p['filed']}]"
+            f"FY{p['end'][:4]} (period end {p['end']}): {Decimal(str(p['value'])):,f} {unit} "
+            f"[{p['form']}, filed {p['filed']}]"
         )
     return ToolOutcome(
         "\n".join(lines),
@@ -107,6 +102,10 @@ def _found(
             "concept": concept,
             "unit": unit,
             "accns": [p["accn"] for p in kept],
+            "filings": [
+                {"period_end": p["end"], "filed": p["filed"], "form": p["form"], "accn": p["accn"]}
+                for p in kept
+            ],
         },
     )
 
@@ -120,7 +119,7 @@ def calculator_tool(tool_input: dict[str, Any]) -> ToolOutcome:
         result = calculate(expression)
     except ValueError as exc:
         return ToolOutcome(str(exc), is_error=True)
-    return ToolOutcome(f"{expression} = {format(result.normalize(), 'f')}")
+    return ToolOutcome(f"{expression} = {result.normalize():,f}")
 
 
 def build_table_tool(tool_input: dict[str, Any]) -> ToolOutcome:
