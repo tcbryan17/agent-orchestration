@@ -61,6 +61,19 @@ The agent pipeline, approval gate, API, Postgres history, and eval rubric are im
 The 12-task suite includes a single-agent baseline. The filing-based cases still need source
 verification before a full evaluation, and the project has no live evaluation results here.
 
+Use the [fiscal-period case](evals/README.md#what-the-suite-measures) to compare live
+orchestration and baseline behavior with the same fixed synthetic filings.
+
+### Record and review a portfolio replay
+
+1. Run `uv run python scripts/record_run.py --task-id operators-aligned-revenue` with OpenRouter
+   and EDGAR configured. Keep the unapproved preview and full log local.
+2. Review the report in the recorded `finish` tool call and verify that the filing dates and
+   amounts support it. Capture the recording SHA-256 printed by the command.
+3. Use `uv run python scripts/record_run.py --approve-recording <log.jsonl> --reviewed-sha256 <hash> --approve-as <name> --sample <public-replay.json>`.
+   This approves the reviewed snapshot without rerunning inference and exports fixed progress
+   labels, the approved report, and totals. Keep the approved full log local.
+
 The original implementation exercises and walkthrough topics are indexed in the
 [interview study outline](docs/INTERVIEW-STUDY.md). See [governance](docs/governance/)
 for the risk and control records.

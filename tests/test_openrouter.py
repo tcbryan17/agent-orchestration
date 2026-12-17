@@ -81,7 +81,14 @@ def test_chat_tool_round_trip(monkeypatch: pytest.MonkeyPatch, arguments: str) -
 
     assert result.stop_reason == "end_turn" and result.text == "Done."
     assert all(
-        request["provider"] == {"zdr": True, "data_collection": "deny", "require_parameters": True}
+        request["provider"]
+        == {
+            "zdr": True,
+            "data_collection": "deny",
+            "require_parameters": True,
+            "sort": "price",
+            "allow_fallbacks": True,
+        }
         for request in requests
     )
     definition = requests[0]["tools"][0]["function"]

@@ -18,6 +18,12 @@ from typing import TypedDict
 from agent_orchestration.events import Event, EventType, TokenUsage
 
 HIDDEN = frozenset({EventType.MODEL_CALL, EventType.TOOL_RESULT})
+_RELEASE_LABELS = {
+    EventType.HANDOFF: "Delegated to {worker}",
+    EventType.REVIEW: "Reviewed the draft",
+    EventType.APPROVAL: "Approval step",
+}
+_WORKERS = frozenset({"researcher", "analyst", "writer"})
 
 
 class SiteEvent(TypedDict):
@@ -47,6 +53,51 @@ def to_site_events(events: Iterable[Event]) -> list[SiteEvent]:
             text = f"{event.text} · {run_summary(ordered)}"
         out.append(SiteEvent(t=t, who=who, text=text))
     return out
+
+
+def to_public_site_events(events: Sequence[Event]) -> list[SiteEvent]:
+    """Export fixed progress labels and the approved report from a public preset."""
+    if (
+        len(events) < 3
+        or events[0].type is not EventType.RUN_STARTED
+        or events[0].payload.get("public") is not True
+        or events[-1].type is not EventType.RUN_FINISHED
+        or events[-1].payload.get("status") != "finished"
+    ):
+        raise ValueError("public replay requires an approved public preset run")
+    finish = events[-1]
+    report = finish.payload.get("report")
+    approval = events[-2]
+    if (
+        not isinstance(report, str)
+        or not report.strip()
+        or approval.event_id != finish.parent_id
+        or approval.type is not EventType.APPROVAL
+        or approval.payload.get("status") != "approved"
+    ):
+        raise ValueError("public replay has no approved report")
+
+    # Present the model run's duration. A human may review the recording much later.
+    completed_at = events[-3].ts
+    finish = finish.model_copy(update={"ts": completed_at})
+    allowed = [events[0].model_copy(update={"text": "Started the public preset run"})]
+    for event in events[1:-2]:
+        label = _RELEASE_LABELS.get(event.type)
+        if label is None:
+            continue
+        worker = event.payload.get("worker")
+        if event.type is EventType.HANDOFF and (
+            not isinstance(worker, str) or worker not in _WORKERS
+        ):
+            continue
+        allowed.append(
+            event.model_copy(update={"text": label.format(worker=worker), "agent": "system"})
+        )
+    allowed.append(finish.model_copy(update={"text": report}))
+    entries = to_site_events(allowed)
+    # Summarize the entire run, including the model calls omitted from the public projection.
+    entries[-1]["text"] = f"{report} · {run_summary([*events[:-2], finish])}"
+    return entries
 
 
 def run_summary(events: Sequence[Event]) -> str:

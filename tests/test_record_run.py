@@ -1,5 +1,6 @@
 """scripts/record_run.py with a scripted client: no key, no network."""
 
+import hashlib
 import importlib.util
 import json
 from pathlib import Path
@@ -85,6 +86,41 @@ def test_approve_as_records_a_person_and_finishes_the_run(
     events = [Event.model_validate_json(line) for line in jsonl.read_text().splitlines()]
     assert events[-1].payload["status"] == "finished"
     assert any(e.payload.get("approver") == "owner" for e in events)
+
+
+def test_approve_recording_exports_only_reviewed_public_content(tmp_path: Path) -> None:
+    module = load_script()
+    assert module.main(args(tmp_path), client=ScriptedClient(script()), registry=REGISTRY) == 0
+    (source,) = (tmp_path / "replay" / "runs").glob("*.jsonl")
+    raw = source.read_bytes()
+    sample = tmp_path / "public.json"
+    with pytest.raises(ValueError, match="reviewed SHA-256"):
+        module.approve_recording(source, sample, "owner", "wrong-hash")
+    assert not sample.exists()
+    digest = hashlib.sha256(raw).hexdigest()
+    approved = module.approve_recording(source, sample, "owner", digest)
+    assert source.read_bytes() == raw
+    assert approved.exists()
+    public = json.loads(sample.read_text())
+    assert public[-1]["text"].startswith(GOOD)
+    assert "owner" not in sample.read_text()
+    assert not any("tool_result" in entry["text"] for entry in public)
+    sample.unlink()  # Retry after the approved log landed without its public export.
+    assert module.approve_recording(source, sample, "owner", digest) == approved
+    assert json.loads(sample.read_text()) == public
+
+
+def test_default_recording_preview_preserves_existing_public_replay(tmp_path: Path) -> None:
+    public = tmp_path / "sample-run.json"
+    public.write_text("existing public replay", encoding="utf-8")
+    assert (
+        load_script().main(
+            ["--out-dir", str(tmp_path)], client=ScriptedClient(script()), registry=REGISTRY
+        )
+        == 0
+    )
+    assert (tmp_path / "preview-run.json").exists()
+    assert public.read_text(encoding="utf-8") == "existing public replay"
 
 
 def test_a_model_name_cannot_approve(tmp_path: Path) -> None:

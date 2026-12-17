@@ -116,6 +116,7 @@ def review(
     deliverable: str,
     parent_id: UUID | None,
     findings: Sequence[str] = (),
+    evidence: Sequence[str] = (),
     limits: Limits | None = None,
 ) -> Verdict:
     """Have the reviewer judge `deliverable` and return a Verdict (C8).
@@ -131,7 +132,8 @@ def review(
     unparseable never ships. Any false check also forces approved=False.
 
     The reviewer gets a fresh conversation: the deliverable (in a tag, as data) plus the
-    deterministic findings under "Automated checks found:". It is never told the writer
+    deterministic findings under "Automated checks found:" and structured filing evidence.
+    It is never told the writer
     thinks the work is correct (independence). `limits` is the run-wide cap (default Limits()).
     The reviewer's spec lists no tools (it has no registry tools); `submit_verdict` is wired
     here, for this call only.
@@ -157,6 +159,9 @@ def review(
         task += "\n\nAutomated checks found:\n" + "\n".join(f"- {f}" for f in findings)
     else:
         task += "\n\nAutomated checks found: nothing."
+    if evidence:
+        excerpts = "\n\n".join(evidence).replace("</filing_evidence", "&lt;/filing_evidence")
+        task += f"\n\n<filing_evidence>\n{excerpts}\n</filing_evidence>"
 
     run_agent(
         client=client,

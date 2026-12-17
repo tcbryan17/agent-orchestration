@@ -32,11 +32,8 @@ def test_edgar_returns_numbers_with_provenance(tmp_path: Path) -> None:
     assert not out.is_error
     lines = out.content.splitlines()
     assert lines[0] == "DraftKings revenue (us-gaap:Revenues, USD), annual, from SEC XBRL:"
-    assert lines[1] == (
-        "FY2023 (period end 2023-12-31): 1000 USD "
-        "[10-K, accn 0000000000-24-000001, filed 2024-02-20]"
-    )
-    assert lines[2].startswith("FY2024 (period end 2024-12-31): 1500 USD")
+    assert lines[1] == "FY2023 (period end 2023-12-31): 1,000 USD [10-K, filed 2024-02-20]"
+    assert lines[2].startswith("FY2024 (period end 2024-12-31): 1,500 USD")
     assert out.source["accns"] == ["0000000000-24-000001", "0000000000-25-000002"]
     assert out.source["concept"] == "Revenues" and out.source["cik"] == 1883685
 
@@ -56,7 +53,7 @@ def test_edgar_keeps_the_latest_filing_per_period_and_the_last_five_years(
     )
     lines = out.content.splitlines()[1:]
     assert [ln.split(" ")[0] for ln in lines] == ["FY2020", "FY2021", "FY2022", "FY2023", "FY2024"]
-    assert ": 9999 USD" in lines[-1]
+    assert ": 9,999 USD" in lines[-1]
 
 
 def test_edgar_missing_metric_is_not_an_error(tmp_path: Path) -> None:
@@ -65,6 +62,19 @@ def test_edgar_missing_metric_is_not_an_error(tmp_path: Path) -> None:
     )
     assert out.content == "not found: DraftKings does not report cash in SEC XBRL"
     assert not out.is_error
+
+
+def test_edgar_revenue_accepts_the_including_assessed_tax_tag(tmp_path: Path) -> None:
+    facts = json.loads(FIXTURE.read_text())
+    concepts = facts["facts"]["us-gaap"]
+    concept = "RevenueFromContractWithCustomerIncludingAssessedTax"
+    concepts[concept] = concepts.pop("Revenues")
+    out = make_registry(tmp_path, facts=facts)["edgar_company_facts"](
+        {"company": "Flutter", "metric": "revenue"}
+    )
+    assert not out.is_error
+    assert out.source["concept"] == concept
+    assert "FY2024 (period end 2024-12-31): 1,500 USD" in out.content
 
 
 def test_edgar_validates_values_even_if_the_schema_should_prevent_them(tmp_path: Path) -> None:
@@ -84,7 +94,7 @@ def test_edgar_http_error_names_the_status_without_a_traceback(tmp_path: Path) -
 def test_calculator_normalises_the_result(tmp_path: Path) -> None:
     calc = make_registry(tmp_path)["calculator"]
     assert calc({"expression": "(1500 - 1000) / 1000"}).content == "(1500 - 1000) / 1000 = 0.5"
-    assert calc({"expression": "1000 * 100"}).content.endswith("= 100000")  # no 1E+5
+    assert calc({"expression": "1000 * 100"}).content.endswith("= 100,000")  # no 1E+5
     assert calc({"expression": "1 / 0"}).is_error
     assert calc({"expression": "__import__('os')"}).is_error
 

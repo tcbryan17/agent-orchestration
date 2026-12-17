@@ -12,6 +12,11 @@ title = "Compare two operators"
 task = "Compare the latest annual revenue and net income of DraftKings and Rush Street Interactive in a short table, with a plain-language note on what the figures do not tell us."
 
 [[task]]
+id = "operators-aligned-revenue"
+title = "Compare aligned revenue periods"
+task = "Write a short comparison of DraftKings and Flutter annual revenue for the latest fiscal year-end shared by both companies. Give one row per company with period end, revenue, currency, and the SEC filing form and date that reported the figure. If period and currency match, calculate the difference between the reported amounts. Finish with a short limits note stating how the selected XBRL revenue tags differ in assessed-tax treatment and that the comparison makes no tax-basis adjustment. Use the reported period only, and leave out unrelated tax metrics, earlier years, unsupported assumptions about the size of any tax effect, and missing citation fields."
+
+[[task]]
 id = "manchester-united"
 title = "Manchester United revenue"
 task = "What was Manchester United's annual revenue in the latest fiscal year available, and how does it compare with the year before? Give the figures in GBP."
