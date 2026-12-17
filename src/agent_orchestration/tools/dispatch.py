@@ -28,9 +28,8 @@ def dispatch(
        whether or not it exists, so a hijacked agent cannot even probe which tools exist.
     2. Then the registry lookup ("unknown tool").
     3. Then the input must be a dict.
-    4. Then the call. Any exception becomes an error outcome `"<name> failed: <Type>:
-       <message>"`, the message cut to 300 characters, never a traceback (it goes back to the
-       model, and tracebacks leak internals).
+    4. Then the call. Unexpected exceptions become a generic error. They can contain
+       configuration details that should stay outside the trace and model context.
 
     Chosen options: a plain dict registry (explicit and easy to test; decorators would add
     import-time magic), a per-agent allowlist (least privilege, OWASP excessive agency), and
@@ -51,9 +50,8 @@ def dispatch(
         return ToolOutcome(content=f"{name} failed: input must be a JSON object", is_error=True)
     try:
         return tool(tool_input)
-    except Exception as exc:
-        message = str(exc)[:300]
-        return ToolOutcome(content=f"{name} failed: {type(exc).__name__}: {message}", is_error=True)
+    except Exception:
+        return ToolOutcome(content=f"{name} failed unexpectedly", is_error=True)
 
 
 def bind(registry: Mapping[str, ToolFn], allowed: frozenset[str]) -> ToolDispatcher:

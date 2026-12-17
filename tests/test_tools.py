@@ -1,4 +1,6 @@
 import json
+import os
+import time
 from decimal import Decimal
 from pathlib import Path
 
@@ -34,6 +36,18 @@ def test_edgar_cache_avoids_second_request(tmp_path: Path) -> None:
     first = client.company_facts(1883685)
     second = client.company_facts(1883685)
     assert len(seen) == 1 and first == second
+
+
+def test_edgar_refreshes_expired_or_corrupt_cache(tmp_path: Path) -> None:
+    seen: list[httpx2.Request] = []
+    cache = tmp_path / FIXTURE.name
+    cache.write_text('{"stale": true}')
+    yesterday = time.time() - 24 * 60 * 60
+    os.utime(cache, (yesterday, yesterday))
+    assert "facts" in make_client(tmp_path, seen).company_facts(1883685)
+    cache.write_text("truncated")
+    assert "facts" in make_client(tmp_path, seen).company_facts(1883685)
+    assert len(seen) == 2
 
 
 @pytest.mark.parametrize("agent", [None, "", "   "])

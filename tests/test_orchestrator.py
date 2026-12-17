@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 
-from agent_orchestration.approval import ApprovalError
+from agent_orchestration.approval import ApprovalError, request_approval
 from agent_orchestration.audit import AuditChainSink, verify_chain
 from agent_orchestration.events import Event, EventType
 from agent_orchestration.fakes import ScriptedClient, make_message, text_reply, tool_call
@@ -186,14 +186,13 @@ def test_an_unsourced_figure_is_sent_back_for_revision_without_the_reviewer() ->
     assert_tree(rec)
 
 
-def test_max_revisions_escalates_to_a_person() -> None:
+def test_max_revisions_for_unsourced_claims_fails_closed() -> None:
     script = [*pipeline(BAD), finish_call(BAD), finish_call(BAD), finish_call(BAD)]
     outcome, rec, _, _ = run(script)
 
-    assert outcome.status == "awaiting_approval"
-    assert outcome.approval is not None and outcome.approval.reason.startswith("escalated:")
-    assert outcome.report == BAD  # the person sees what was escalated
-    assert Spend.from_events(rec.events).revisions == 3  # two sent back, the third escalated
+    assert outcome.status == "failed"
+    assert outcome.approval is None and outcome.report is None
+    assert Spend.from_events(rec.events).revisions == 3
     assert_tree(rec)
 
 
@@ -296,6 +295,21 @@ def test_a_request_cannot_be_resolved_twice_through_the_orchestrator() -> None:
         resume_after_approval(
             recorder=rec, request=outcome.approval, approver="owner", approved=False
         )
+
+
+def test_legacy_request_cannot_approve_a_blocked_report() -> None:
+    rec = Recorder()
+    parent = rec.emit(agent="system", type=EventType.RUN_STARTED, text="task")
+    request = request_approval(
+        recorder=rec,
+        deliverable="Bet on DraftKings.",
+        reason="escalated",
+        parent_id=parent.event_id,
+    )
+
+    with pytest.raises(ApprovalError, match="release checks"):
+        resume_after_approval(recorder=rec, request=request, approver="owner", approved=True)
+    assert RunState.from_events(rec.events).status == "awaiting_approval"
 
 
 def test_a_denial_fails_the_run_with_no_automatic_revision() -> None:

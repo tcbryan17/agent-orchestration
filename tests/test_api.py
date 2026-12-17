@@ -171,6 +171,27 @@ def test_sse_replays_every_event_then_closes_at_the_approval_request(h: Harness)
     assert messages[-1]["data"]["seq"] == int(messages[-1]["id"])
 
 
+def test_sse_reads_stored_history_once(h: Harness, monkeypatch: pytest.MonkeyPatch) -> None:
+    run_id = h.start()
+    h.wait(run_id)
+    read = h.store.events
+    reads = 0
+
+    def count_reads(run_id: UUID, after_seq: int = -1) -> list[Event]:
+        nonlocal reads
+        reads += 1
+        return read(run_id, after_seq)
+
+    monkeypatch.setattr(h.store, "events", count_reads)
+    assert h.sse(run_id)
+    assert reads == 1
+
+
+def test_body_middleware_checks_bytes_that_arrive(h: Harness) -> None:
+    response = h.client.post("/runs", content=b"x" * 8193, headers={"Content-Length": "1"})
+    assert response.status_code == 413
+
+
 def test_sse_live_stream_while_the_run_is_in_progress(h: Harness) -> None:
     run_id = h.start()
 
@@ -264,6 +285,29 @@ def test_free_text_task_needs_the_run_token(h: Harness) -> None:
     assert ok.status_code == 202
     # A preset needs no token at all.
     assert h.client.post("/runs", json=PRESET).status_code == 202
+
+
+def test_private_run_requires_token_for_status_and_events(h: Harness) -> None:
+    auth = {"Authorization": f"Bearer {RUN_TOKEN}"}
+    run_id = h.start({"task": "Private finance question"}, **auth)
+    for suffix in ("", "/events"):
+        path = f"/runs/{run_id}{suffix}"
+        assert h.client.get(path).status_code == 404
+        assert h.client.get(path, headers={"Authorization": "Bearer wrong"}).status_code == 404
+    assert h.client.get(f"/runs/{run_id}", headers=auth).status_code == 200
+    assert h.sse(run_id, headers=auth)[0]["data"]["text"] == "Private finance question"
+
+
+def test_public_events_show_only_progress_and_approved_reports(h: Harness) -> None:
+    run_id = h.start()
+    pending = h.wait(run_id)
+    public = h.sse(run_id)
+    assert json.dumps(GOOD)[1:-1] not in json.dumps(public)
+    admin_trace = h.sse(run_id, headers={"Authorization": f"Bearer {ADMIN_TOKEN}"})
+    assert json.dumps(GOOD)[1:-1] in json.dumps(admin_trace)
+    assert h.approve(run_id, pending["pending_approval_id"]).status_code == 200
+    assert h.sse(run_id)[-1]["data"]["payload"]["report"] == GOOD
+    assert h.client.get(f"/runs/{run_id}/events").headers["cache-control"] == "no-store"
 
 
 def test_free_text_disabled_when_no_token_is_configured() -> None:

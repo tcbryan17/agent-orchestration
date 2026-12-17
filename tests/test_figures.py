@@ -59,13 +59,28 @@ def test_source_values_ignore_dates_and_accessions() -> None:
     ],
 )
 def test_support_at_written_precision(make_event: MakeEvent, text: str, ok: bool) -> None:
+    calculation = "(4767698000 - 3665240000) / 3665240000"
+    facts_call = make_event(0, type=EventType.TOOL_CALL, payload={"tool": "edgar_company_facts"})
+    calc_call = make_event(
+        2,
+        type=EventType.TOOL_CALL,
+        payload={"tool": "calculator", "input": {"expression": calculation}},
+    )
     sources = [
+        facts_call,
         make_event(
-            0,
+            1,
             type=EventType.TOOL_RESULT,
-            text="FY2024: 4767698000 USD\n(4767698000 - 3665240000) / 3665240000 = 0.30075\n"
-            "net loss: -1200000000 USD",
-        )
+            parent_id=facts_call.event_id,
+            text="FY2024: 4767698000 USD\nFY2023: 3665240000 USD\nnet loss: -1200000000 USD",
+        ),
+        calc_call,
+        make_event(
+            3,
+            type=EventType.TOOL_RESULT,
+            parent_id=calc_call.event_id,
+            text=f"{calculation} = 0.30075",
+        ),
     ]
     assert (check_claims(text, sources) == []) is ok
 

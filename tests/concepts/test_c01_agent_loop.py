@@ -171,17 +171,24 @@ def test_context_window_exceeded_records_an_error_and_stops() -> None:
     assert any(e.type is EventType.ERROR for e in rec.events)
 
 
-def test_stop_outcome_ends_the_run_without_another_model_call() -> None:
+def test_stop_outcome_ends_the_run_without_more_tools_or_model_calls() -> None:
+    called: list[str] = []
+
     def finishing(name: str, tool_input: dict[str, Any]) -> ToolOutcome:
+        called.append(name)
         return ToolOutcome(content="submitted", stop=True)
 
-    client = ScriptedClient([tool_call("finish", {"report": "r"}, tool_id="toolu_F")])
+    reply = tool_calls(
+        [("toolu_F", "finish", {"report": "r"}), ("toolu_D", "delegate_writer", {"brief": "extra"})]
+    )
+    client = ScriptedClient([reply])
     result = run(client, Recorder(), dispatch=finishing)
 
     assert result.stop_reason == "tool_stop" and result.text == "submitted"
-    assert len(client.requests) == 1
-    # The tool_result is still appended so the conversation stays valid.
-    assert tool_results(result.messages[-1])[0]["tool_use_id"] == "toolu_F"
+    assert len(client.requests) == 1 and called == ["finish"]
+    first, skipped = tool_results(result.messages[-1])
+    assert first["tool_use_id"] == "toolu_F"
+    assert skipped["tool_use_id"] == "toolu_D" and skipped["is_error"]
 
 
 def test_dollar_guardrail_event_records_the_limit_and_reason() -> None:

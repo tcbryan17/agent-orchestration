@@ -3,8 +3,7 @@
 Same design as the sibling project `multimodal-doc-rag` (its ratelimit.py), cut down to what
 this API needs. **Per-process**: the counts live in this process's memory, which is correct
 only while the API runs as one machine (ADR 0006 will say so for hosting). A restart forgets
-everyone's counts; the daily spend cap and the OpenRouter key's own spend limit still bound
-the money.
+the IP counts and daily reservations. The OpenRouter key's credit limit survives restarts.
 
 The limiter is a sliding-window log: for each IP we keep the times of its accepted requests
 and count those inside the window. Unlike a fixed window it has no burst-at-the-boundary
@@ -20,6 +19,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from ipaddress import IPv6Address, ip_address
 
 from fastapi import Request
 
@@ -84,10 +84,16 @@ def client_ip(request: Request, trusted_proxy_hops: int) -> str:
     peer = request.client.host if request.client else "unknown"
     if trusted_proxy_hops <= 0:
         return peer
-    parts = [p.strip() for p in request.headers.get("x-forwarded-for", "").split(",") if p.strip()]
+    parts = ",".join(request.headers.getlist("x-forwarded-for")).split(",")
     if len(parts) < trusted_proxy_hops:
         return peer
-    return parts[-trusted_proxy_hops]
+    try:
+        address = ip_address(parts[-trusted_proxy_hops].strip())
+    except ValueError:
+        return peer
+    if isinstance(address, IPv6Address):
+        return str(address.ipv4_mapped or address)
+    return str(address)
 
 
 class DailySpend:
@@ -95,7 +101,8 @@ class DailySpend:
 
     Starting a run reserves its worst case (the per-run `Limits.max_usd`) so ten runs started
     at once cannot together overshoot the day's cap; when the run ends the reservation is
-    replaced by what it really cost. The total resets at 00:00 UTC.
+    replaced by what it really cost. Settled spend resets at 00:00 UTC; open reservations
+    carry over until the run settles, with the cost booked on the day it settles.
     """
 
     def __init__(
@@ -105,31 +112,33 @@ class DailySpend:
         self._now = now
         self._lock = threading.Lock()
         self._day = now().date()
-        self._total = Decimal(0)
+        self._settled = Decimal(0)
+        self._reserved = Decimal(0)
 
     def _roll(self) -> None:
         today = self._now().date()
         if today != self._day:
-            self._day, self._total = today, Decimal(0)
+            self._day, self._settled = today, Decimal(0)
 
     def reserve(self, amount: Decimal) -> bool:
         with self._lock:
             self._roll()
-            if self._total + amount > self._cap:
+            if self._settled + self._reserved + amount > self._cap:
                 return False
-            self._total += amount
+            self._reserved += amount
             return True
 
     def settle(self, reserved: Decimal, actual: Decimal) -> None:
         with self._lock:
             self._roll()
-            self._total = max(Decimal(0), self._total - reserved + actual)
+            self._reserved -= reserved
+            self._settled += actual
 
     @property
     def spent(self) -> Decimal:
         with self._lock:
             self._roll()
-            return self._total
+            return self._settled + self._reserved
 
     def seconds_until_reset(self) -> int:
         now = self._now()

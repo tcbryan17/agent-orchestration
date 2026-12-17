@@ -8,7 +8,7 @@ from typing import Any, Literal, NotRequired, Protocol, TypedDict
 import httpx2
 from pydantic import BaseModel, Field
 
-from agent_orchestration.config import settings
+from agent_orchestration.config import Settings, settings
 
 
 class MessageParam(TypedDict):
@@ -158,8 +158,8 @@ def _chat_reply(body: dict[str, Any]) -> Message:
 class OpenRouterMessages:
     """Use the OpenRouter Chat Completions endpoint without a provider SDK."""
 
-    def __init__(self, http: httpx2.Client | None = None) -> None:
-        key = settings.openrouter_api_key
+    def __init__(self, http: httpx2.Client | None = None, *, cfg: Settings = settings) -> None:
+        key = cfg.openrouter_api_key
         if key is None or not key.get_secret_value().strip():
             raise RuntimeError("OPENROUTER_API_KEY is not set; live calls need it in .env")
         self._headers = {"Authorization": f"Bearer {key.get_secret_value()}"}
@@ -178,6 +178,7 @@ class OpenRouterMessages:
             "model": model,
             "max_tokens": max_tokens,
             "messages": _chat_history(system, messages),
+            "provider": {"data_collection": "deny", "require_parameters": bool(tools)},
         }
         if tools:
             payload["tools"] = [
@@ -193,7 +194,6 @@ class OpenRouterMessages:
                 for tool in tools
             ]
             payload["tool_choice"] = "auto"
-            payload["provider"] = {"require_parameters": True}
 
         # Avoid implicit retries of a potentially billed POST. Only the caller may retry a run.
         request = self._http.post if self._http is not None else httpx2.post

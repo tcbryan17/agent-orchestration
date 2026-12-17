@@ -1,6 +1,7 @@
 """Handling untrusted tool output (C4): filing text is data, never instructions."""
 
 import re
+from html import escape
 
 from agent_orchestration.tools.base import ToolOutcome
 
@@ -41,7 +42,7 @@ def wrap_result(outcome: ToolOutcome, *, tool_name: str) -> str:
     if outcome.is_error:
         content = f"ERROR: {content}"
     return (
-        f'<tool_result tool="{tool_name}" status="{status}" trust="untrusted-data">\n'
+        f'<tool_result tool="{escape(tool_name)}" status="{status}" trust="untrusted-data">\n'
         f"{content}\n"
         f"</tool_result>\n"
         f"{_REMINDER}"

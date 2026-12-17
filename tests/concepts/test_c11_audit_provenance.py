@@ -147,5 +147,28 @@ def test_check_claims_flags_a_figure_with_no_source(make_event: MakeEvent) -> No
 
 
 def test_check_claims_accepts_a_sourced_figure(make_event: MakeEvent) -> None:
-    events = [make_event(0, type=EventType.TOOL_RESULT, text="Revenues: 4,000,000,000 USD")]
-    assert check_claims("Revenue was 4,000,000,000 USD.", events) == []
+    call = make_event(0, type=EventType.TOOL_CALL, payload={"tool": "edgar_company_facts"})
+    result = make_event(
+        1, type=EventType.TOOL_RESULT, parent_id=call.event_id, text="Revenues: 4,000,000,000 USD"
+    )
+    assert check_claims("Revenue was 4,000,000,000 USD.", [call, result]) == []
+
+
+def test_model_supplied_figures_cannot_vouch_for_themselves(make_event: MakeEvent) -> None:
+    events: list[Event] = []
+    for tool, inputs, text in (
+        ("edgar_company_facts", {}, "Revenues: 4,000,000,000 USD"),
+        ("build_table", {}, "| 999,000,000 |"),
+        ("calculator", {"expression": "999000000 * 2"}, "999000000 * 2 = 1998000000"),
+        ("calculator", {"expression": "4000000000 / 1000"}, "4000000000 / 1000 = 4000000"),
+    ):
+        call = make_event(
+            len(events), type=EventType.TOOL_CALL, payload={"tool": tool, "input": inputs}
+        )
+        event = make_event(
+            len(events) + 1, type=EventType.TOOL_RESULT, parent_id=call.event_id, text=text
+        )
+        events.extend((call, event))
+    assert not check_claims("Revenue was 4,000,000 thousands.", events)
+    assert check_claims("Revenue was 999,000,000.", events)
+    assert check_claims("Revenue was 1,998,000,000.", events)

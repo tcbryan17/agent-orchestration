@@ -14,7 +14,7 @@ A supervisor agent breaks a business task into steps and delegates to specialist
 | Reviewer | Critique, send back or approve | — |
 
 ## Stack
-Python 3.12 · a hand-rolled agent loop using OpenRouter Chat Completions ([ADR 0007](docs/decisions/0007-openrouter-chat-completions.md)) · Claude Haiku 4.5 by default · FastAPI with Server-Sent Events · Postgres for run history
+Python 3.12 · a hand-rolled agent loop using OpenRouter Chat Completions ([ADR 0007](docs/decisions/0007-openrouter-chat-completions.md)) · Claude Haiku 5.5 by default · FastAPI with Server-Sent Events · Postgres for run history
 
 ## Event stream (used by the site)
 ```
@@ -46,6 +46,12 @@ uv run python scripts/run_eval.py --dry-run
 The API can use an in-memory store for development. Set `DATABASE_URL` to persist history.
 Real evals are opt-in via `--system both --max-usd 2` and require the same keys in GitHub Actions.
 They skip any tasks with unverified filing values. See the [eval guide](evals/README.md).
+
+## Public and private run history
+
+Preset runs expose progress events and approved reports. Free-text runs and full traces
+require the run or admin bearer token, including records created before visibility was stored.
+See the [runtime security review](docs/governance/runtime-review.md) for launch considerations.
 
 ## Status
 

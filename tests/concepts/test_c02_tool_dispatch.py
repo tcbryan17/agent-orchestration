@@ -53,10 +53,7 @@ def test_non_dict_input_is_an_error_outcome() -> None:
     assert result.is_error
 
 
-def test_exception_message_is_truncated_and_has_no_traceback() -> None:
-    def long_boom(tool_input: dict[str, Any]) -> ToolOutcome:
-        raise ValueError("x" * 1000)
-
-    result = dispatch("b", {}, registry={"b": long_boom}, allowed=frozenset({"b"}))
-    assert result.is_error and "ValueError" in result.content
-    assert len(result.content) < 400 and "Traceback" not in result.content
+def test_exception_details_stay_out_of_the_tool_result() -> None:
+    result = call("boom")
+    assert result.is_error
+    assert result.content == "boom failed unexpectedly"
