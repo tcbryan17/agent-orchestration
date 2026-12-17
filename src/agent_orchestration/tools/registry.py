@@ -22,6 +22,7 @@ METRIC_CONCEPTS: dict[str, list[tuple[str, str]]] = {
     "revenue": [
         ("us-gaap", "Revenues"),
         ("us-gaap", "RevenueFromContractWithCustomerExcludingAssessedTax"),
+        ("us-gaap", "RevenueFromContractWithCustomerIncludingAssessedTax"),
         ("ifrs-full", "Revenue"),
     ],
     "net_income": [("us-gaap", "NetIncomeLoss"), ("ifrs-full", "ProfitLoss")],

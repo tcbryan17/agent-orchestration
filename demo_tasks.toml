@@ -14,7 +14,7 @@ task = "Compare the latest annual revenue and net income of DraftKings and Rush 
 [[task]]
 id = "operators-aligned-revenue"
 title = "Compare aligned revenue periods"
-task = "Compare DraftKings and Flutter annual revenue using the latest fiscal year-end shared by both companies. Cite each filing and give the period end and currency beside each value. Calculate the gap only when period and currency match. Explain any limits of comparing these companies."
+task = "Compare DraftKings and Flutter annual revenue using the latest fiscal year-end shared by both companies. Cite each filing and give the period end and currency beside each value. If period and currency match, calculate the gap between the reported amounts. Use the XBRL concepts to explain any difference in tax treatment and whether the gap is strictly comparable."
 
 [[task]]
 id = "manchester-united"

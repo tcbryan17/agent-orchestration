@@ -64,6 +64,19 @@ def test_edgar_missing_metric_is_not_an_error(tmp_path: Path) -> None:
     assert not out.is_error
 
 
+def test_edgar_revenue_accepts_the_including_assessed_tax_tag(tmp_path: Path) -> None:
+    facts = json.loads(FIXTURE.read_text())
+    concepts = facts["facts"]["us-gaap"]
+    concept = "RevenueFromContractWithCustomerIncludingAssessedTax"
+    concepts[concept] = concepts.pop("Revenues")
+    out = make_registry(tmp_path, facts=facts)["edgar_company_facts"](
+        {"company": "Flutter", "metric": "revenue"}
+    )
+    assert not out.is_error
+    assert out.source["concept"] == concept
+    assert "FY2024 (period end 2024-12-31): 1,500 USD" in out.content
+
+
 def test_edgar_validates_values_even_if_the_schema_should_prevent_them(tmp_path: Path) -> None:
     tool = make_registry(tmp_path)["edgar_company_facts"]
     assert tool({"company": "Enron", "metric": "revenue"}).is_error
