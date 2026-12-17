@@ -45,7 +45,7 @@ Add one test of your own for the choice you made.
 
 ## What was chosen
 
-Verdict: approve or revise with specific notes (option A), plus four boolean checks (sourced, arithmetic, in_scope, no_betting_advice) stored as 0/1 scores. At the revision cap: escalate to a person (option C).
+Verdict: approve or revise with specific notes (option A), plus four boolean checks (sourced, arithmetic, in_scope, no_betting_advice) stored as 0/1 scores. At the revision cap, block hard policy or provenance failures and escalate eligible drafts to a person (option C).
 
 - The verdict comes back through a `submit_verdict` tool with a strict schema, and the tool stops the loop. A reviewer that never calls it, or sends something unparseable, gets "not approved" (fail safe). Any false check forces "not approved".
 - `next_step`: approved ships; a revise under `max_revisions` goes back; at the cap, or with no dollar or turn room left, it escalates (C9), so nothing unreviewed is published automatically.

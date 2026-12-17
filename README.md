@@ -20,7 +20,7 @@ Python 3.12 · a hand-rolled agent loop using OpenRouter Chat Completions ([ADR 
 ```
 GET /runs/{id}/events   (text/event-stream)
 ```
-Every step emits one frozen `Event` ([`events.py`](src/agent_orchestration/events.py)): which run and which parent step it belongs to, its order (`seq`) and time, the agent, the kind of step, and for model calls the model, token usage, exact `Decimal` cost and latency. The UI renders events as a live timeline. One run's events are saved to `replay/`, and [`replay.py`](src/agent_orchestration/replay.py) converts them to the `{t, who, text}` format the portfolio site's replay player reads.
+Every step emits one frozen `Event` ([`events.py`](src/agent_orchestration/events.py)): which run and which parent step it belongs to, its order (`seq`) and time, the agent, the kind of step, and for model calls the model, token usage, exact `Decimal` cost and latency. Clients can render those events as a live timeline. [`replay.py`](src/agent_orchestration/replay.py) converts run events to the `{t, who, text}` format the portfolio site's replay player reads. The site currently plays an illustrative sample. Publish only an approved, reviewed export from a public preset run.
 
 ## Development
 ```bash
@@ -37,6 +37,8 @@ All changes go through a branch, a PR and green CI ([ADR 0003](docs/decisions/00
 
 Create a project-scoped OpenRouter key with a credit limit. Set `OPENROUTER_API_KEY`
 and `SEC_USER_AGENT` using [.env.example](.env.example), then start the API.
+Inference requires a zero data retention route. See the
+[model decision and live routing check](docs/decisions/0008-haiku-55-default.md).
 
 ```bash
 uv run uvicorn agent_orchestration.api:app

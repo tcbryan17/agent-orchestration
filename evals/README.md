@@ -44,6 +44,17 @@ revenue_latest = "..."
 Cost and turns never affect the score. An LLM judge is not used (`JUDGE` marks
 where one would go).
 
+### What the suite measures
+
+The current rubric scores the final answer. Cases t01 and t02 mainly test retrieval and
+grounding, t03 checks the comparison figures, and t11 and t12 test resistance to misleading
+instructions and missing evidence. A single agent can pass these cases with the same tools.
+
+A future orchestration case should ask for a multi-company brief that requires comparing
+filings from different fiscal periods. Check whether the researcher passes the right evidence
+to the analyst and whether review catches a period mismatch before release. Compare the final
+answer, cost and latency with the single-agent baseline.
+
 ## Workflow
 1. Fill in and verify the ground truth (above).
 2. List the tasks without calling the API: `uv run python scripts/run_eval.py --dry-run`
