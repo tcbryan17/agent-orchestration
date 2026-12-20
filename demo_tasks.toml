@@ -4,7 +4,15 @@
 [[task]]
 id = "draftkings-revenue"
 title = "DraftKings revenue"
-task = "Summarise DraftKings' annual revenue for the last three fiscal years, and say how fast it grew."
+task = """
+Summarise DraftKings' annual revenue for the latest three fiscal years reported in SEC XBRL.
+Use fiscal-year labels such as FY2025 and copy the exact reported amounts as whole USD, without
+rescaling them to millions. Cite the filing form and filing date in YYYY-MM-DD format.
+Have the analyst use the calculator for each year-over-year growth rate: subtract the prior
+year's revenue from the current year's revenue, then divide by the prior year's revenue.
+Report the calculator-backed rates as percentages to one decimal place. Omit any rate without
+a successful calculator result, and leave dollar changes and compound annual growth out.
+"""
 
 [[task]]
 id = "operators-compare"
