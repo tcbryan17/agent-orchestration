@@ -48,6 +48,7 @@ from agent_orchestration.events import Event, EventType
 from agent_orchestration.guardrails import Limits, Spend
 from agent_orchestration.llm import MessagesClient, OpenRouterMessages
 from agent_orchestration.orchestrator import DEFAULT_LIMITS, resume_after_approval, run_task
+from agent_orchestration.provenance import report_filings
 from agent_orchestration.ratelimit import DailySpend, SlidingWindowLimiter, client_ip
 from agent_orchestration.recorder import Recorder
 from agent_orchestration.state import RunState
@@ -318,6 +319,14 @@ def _frame(event: Event, *, include_trace: bool) -> str:
     Last-Event-ID on reconnect. The JSON has no raw newlines, so it fits one `data:` line."""
     if not include_trace:
         payload: dict[str, Any] = {}
+        if event.type is EventType.HANDOFF:
+            worker = event.payload.get("worker")
+            if worker in ("researcher", "analyst", "writer"):
+                payload["worker"] = worker
+        if event.type is EventType.REVIEW:
+            verdict = event.payload.get("verdict")
+            if verdict in ("approve", "revise"):
+                payload["verdict"] = verdict
         if event.type in (EventType.APPROVAL, EventType.RUN_FINISHED):
             payload["status"] = event.payload.get("status")
         if event.type is EventType.RUN_FINISHED and payload.get("status") == "finished":
@@ -529,6 +538,7 @@ def create_app(
     async def get_run(run_id: UUID, request: Request) -> dict[str, Any]:
         run = RunState.from_events(await load_events(run_id, include_trace=can_read_trace(request)))
         spent = run.spend
+        report = run.final_report if run.status == "finished" else None
         return {
             "run_id": str(run_id),
             "status": run.status,
@@ -536,7 +546,8 @@ def create_app(
             "cost_usd": str(spent.cost_usd),
             "revisions": spent.revisions,
             "workers_run": list(run.workers_run),
-            "final_report": run.final_report,
+            "final_report": report,
+            "filings": report_filings(run.events, report) if report else [],
             "pending_approval_id": (
                 str(run.pending_approval_id) if run.pending_approval_id else None
             ),

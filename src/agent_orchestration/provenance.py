@@ -1,5 +1,6 @@
 """Provenance (C11): can every figure in a deliverable be traced to a tool result?"""
 
+import re
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
@@ -8,6 +9,7 @@ from uuid import UUID
 from agent_orchestration.events import Event, EventType
 from agent_orchestration.figures import extract_figures, sentence_of, source_values
 from agent_orchestration.tools.calculator import operands
+from agent_orchestration.tools.edgar import ANNUAL_FORMS, COMPANIES
 
 _CONVERSION_FACTORS = frozenset(
     Decimal(n) for n in (1, 10, 100, 1_000, 1_000_000, 1_000_000_000, 1_000_000_000_000)
@@ -40,6 +42,35 @@ def filing_evidence(events: Sequence[Event]) -> tuple[str, ...]:
             if call.payload.get("tool") == "edgar_company_facts" and event.payload.get("source")
         )
     )
+
+
+def report_filings(events: Sequence[Event], report: str) -> list[dict[str, str]]:
+    """Return only SEC identifiers matching form and date in the approved text."""
+    matches: dict[str, dict[str, str]] = {}
+    for call, event in _tool_results(events):
+        source = event.payload.get("source")
+        if call.payload.get("tool") != "edgar_company_facts" or not isinstance(source, dict):
+            continue
+        cik = source.get("cik")
+        filings = source.get("filings")
+        if type(cik) is not int or cik not in COMPANIES.values() or not isinstance(filings, list):
+            continue
+        for filing in filings:
+            if not isinstance(filing, dict):
+                continue
+            form, filed, accn = (filing.get(key) for key in ("form", "filed", "accn"))
+            if (
+                isinstance(form, str)
+                and form in ANNUAL_FORMS
+                and form in report
+                and isinstance(filed, str)
+                and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", filed)
+                and filed in report
+                and isinstance(accn, str)
+                and re.fullmatch(r"[0-9]{10}-[0-9]{2}-[0-9]{6}", accn)
+            ):
+                matches[accn] = {"cik": str(cik), "form": form, "filed": filed, "accn": accn}
+    return list(matches.values())
 
 
 def _evidence_values(events: Sequence[Event]) -> set[Decimal]:

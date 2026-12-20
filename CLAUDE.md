@@ -3,7 +3,7 @@
 Guidance for Claude Code, and context for anyone (human or AI) working in this repo.
 
 ## What this is
-A supervisor agent breaks a business task into steps and delegates to specialist agents (researcher, analyst, writer, reviewer). Each run traces agent and tool activity, tokens, latency and cost. The portfolio site has an illustrative Agents replay. Connecting a recorded run is part of Phase 8. See `README.md` and `docs/PLAN.md`.
+A supervisor agent breaks a business task into steps and delegates to specialist agents (researcher, analyst, writer, reviewer). Each run traces agent and tool activity, tokens, latency and cost. The portfolio plays the approved SEC replay. See docs/deployment.md for the live preset service. See `README.md` and `docs/PLAN.md`.
 
 **This is a learning-first portfolio project.** The owner must be able to explain every important piece in an interview or to a customer. Building it is only half the goal.
 
