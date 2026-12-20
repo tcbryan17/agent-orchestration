@@ -38,7 +38,7 @@ The backend emits the full event format. An export script converts it to the sit
 | 7 | `feat/evals` | 10–15 tasks: success rate, $/task, turns/task, compared with a single-agent baseline | The grading rubric |
 | 8 | `feat/deploy-replay` | Rate-limited deploy, recorded run, site update | — (review) |
 
-**Current status:** Phases 0–7 have implementations, including the C12 rubric and baseline. Filing-based tasks stay unverified until checked against EDGAR. The approved replay is published. Phase 8 live hosting is pending.
+**Current status:** Phases 0–7 have implementations, including the C12 rubric and baseline. Filing-based tasks stay unverified until checked against EDGAR. The approved replay is published. In Phase 8, the API is deployed on Render, Neon is provisioned, and Render database authentication is the open blocker. See the [deployment handoff](deployment.md#current-deployment-handoff).
 
 ## Constraints to design around
 - **Models ([ADR 0008](decisions/0008-haiku-55-default.md)):** every agent starts on Haiku 5.5 via OpenRouter and is upgraded per agent only on eval evidence.
@@ -66,5 +66,5 @@ Mapping practices to a framework shows an approach. It is not certification or a
 ## Open decisions
 - ~~Demo task~~: **decided** in ADR 0004. It's a football finance analyst: live SEC XBRL for betting operators and Man Utd (Stage 1), then a human-verified club dataset (Stage 2).
 - **Phase 6 storage:** [ADR 0005](decisions/0005-run-history-storage.md) is accepted.
-- **Hosting:** Render or Fly, decided at Phase 8.
+- **Hosting (decided):** Render Free for the Docker API, Neon Free for Postgres, and GitHub Pages for the portfolio. Keep hosting free and cap OpenRouter spend separately.
 - **OpenTelemetry:** stretch goal. Our own event log is the trace; OTel export is optional.

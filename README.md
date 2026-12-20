@@ -60,6 +60,11 @@ See the [runtime security review](docs/governance/runtime-review.md) for launch 
 
 ## Status
 
+The approved SEC replay is published on GitHub Pages. The Render API is deployed, and
+the portfolio's live panel is awaiting database verification and release. See the
+[deployment handoff](docs/deployment.md#current-deployment-handoff) for the blocker,
+verification checklist, and related pull requests.
+
 The agent pipeline, approval gate, API, Postgres history, and eval rubric are implemented.
 The 12-task suite includes a single-agent baseline. The filing-based cases still need source
 verification before a full evaluation, and the recorded synthetic case below covers one scenario.

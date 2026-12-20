@@ -5,6 +5,46 @@ always-on instance: the SSE broker, rate limits, active-run limit and daily spen
 reservations live in process memory. Do not enable autoscaling or additional workers.
 The SEC cache is disposable and written to `/tmp/edgar-cache`.
 
+## Current deployment handoff
+
+The approved SEC replay is live on GitHub Pages. The production API runs on **Render
+Free**, using Docker from `main` after [PR #35](https://github.com/tcbryan17/agent-orchestration/pull/35)
+squash-merged as `1343b01`. Hosting stays on free plans. OpenRouter inference is the
+only approved spend. Preserve the ZDR requirement and price-first routing.
+
+| Component | Verified | Still open |
+|---|---|---|
+| [Render API](https://agent-orchestration-z3qi.onrender.com/health) | Automatic deploy, `/health` HTTP 200, four `/tasks` presets, GitHub Pages CORS, and `POST /runs` preflight | Direct database login from Render and a live run |
+| Neon Free | Project `agent-orchestration`, branch `production`, database `neondb`. Applied `0001_events`; checked the schema and rolled back a test insert. Verified `agent_api` can read and insert, with UPDATE and DELETE denied. `agent_retention` has SELECT and DELETE | Runtime connection from Render. Retention role password and scheduled purge still need setup |
+| [Portfolio PR #15](https://github.com/tcbryan17/tcbryan17.github.io/pull/15) | Approved recording is published. The open PR adds the live panel. The Render URL is staged as a local edit in the site checkout | Verify a live run before enabling the panel publicly |
+
+### Resume here
+
+1. Open the latest deployment logs for the `agent-orchestration` web service. The last
+   checked deployment (12:47 UTC on December 20) reached Neon over IPv4 and got
+   `fe_sendauth: no password supplied`. The same log includes IPv6 routing errors,
+   and Render reported the HTTP service as live. Neon idle compute wakes on demand.
+   Neither the IPv6 lines nor `/health` verifies database access.
+2. Under the service's **Environment**, check `DATABASE_URL` is the full Neon URL for
+   the pooled `agent_api` login, including its password and TLS options. Neon generated
+   a URL that psycopg parsed with a password. The stored Render value has yet to be
+   verified. If Render still logs a missing password, set `PGPASSWORD` to the raw
+   role password and Save and Deploy. This fallback was suggested and has yet to be
+   verified. Keep credentials in Render's environment settings.
+3. Confirm the new logs show no pool connection failures and verify a database-backed
+   read or test run. Confirm Render has a dedicated, spend-limited `OPENROUTER_API_KEY`,
+   `SEC_USER_AGENT`, and `CORS_ORIGINS=https://tcbryan17.github.io`. The suggested
+   starting limits are `DAILY_SPEND_CAP_USD=1.00` and `RATE_LIMIT_RUNS_PER_HOUR=3`.
+4. Smoke-test one permitted SEC preset through streaming, persisted events, and the
+   private human approval step. Check that the public result and sources appear only
+   after approval. Review the website PR and publish the live panel after the test.
+
+Codex Cloud can reach Neon over its HTTPS SQL endpoint. Direct PostgreSQL DNS failed
+from Codex Cloud, so its checks cannot substitute for the Render runtime test. The Neon
+CLI generated a gitignored local `.env.local` with owner credentials. The earlier
+`neon.ts`, npm build wrapper and Python dotenv changes remain separate local work.
+Use the restricted runtime role in Render.
+
 ## Prepare
 
 1. Provision persistent Postgres with backups, restricted network access and TLS as
