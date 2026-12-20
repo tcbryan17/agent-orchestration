@@ -302,6 +302,13 @@ def test_public_events_show_only_progress_and_approved_reports(h: Harness) -> No
     run_id = h.start()
     pending = h.wait(run_id)
     public = h.sse(run_id)
+    assert pending["filings"] == []
+    assert [m["data"]["payload"] for m in public if m["event"] == "handoff"] == [
+        {"worker": name} for name in pending["workers_run"]
+    ]
+    assert [m["data"]["payload"] for m in public if m["event"] == "review"][-1] == {
+        "verdict": "approve"
+    }
     assert json.dumps(GOOD)[1:-1] not in json.dumps(public)
     admin_trace = h.sse(run_id, headers={"Authorization": f"Bearer {ADMIN_TOKEN}"})
     assert json.dumps(GOOD)[1:-1] in json.dumps(admin_trace)

@@ -38,7 +38,7 @@ The backend emits the full event format. An export script converts it to the sit
 | 7 | `feat/evals` | 10–15 tasks: success rate, $/task, turns/task, compared with a single-agent baseline | The grading rubric |
 | 8 | `feat/deploy-replay` | Rate-limited deploy, recorded run, site update | — (review) |
 
-**Current status:** Phases 0–7 have implementations, including the C12 rubric and baseline. Filing-based tasks stay unverified until checked against EDGAR. Phase 8 publication and hosting are pending.
+**Current status:** Phases 0–7 have implementations, including the C12 rubric and baseline. Filing-based tasks stay unverified until checked against EDGAR. The approved replay is published. Phase 8 live hosting is pending.
 
 ## Constraints to design around
 - **Models ([ADR 0008](decisions/0008-haiku-55-default.md)):** every agent starts on Haiku 5.5 via OpenRouter and is upgraded per agent only on eval evidence.
@@ -50,7 +50,7 @@ The backend emits the full event format. An export script converts it to the sit
 ## CI/CD
 - **PR → CI:** ruff, format check, mypy (strict), pytest with a fake client (no key, no spend), and a gitleaks secret scan.
 - **Evals:** a manually triggered workflow with the API key stored as a GitHub secret. Its suite budget is checked between tasks. Never runs automatically.
-- **Deployment:** Phase 8 will add hosting and deployment. Production secrets belong in the hosting platform's secret store.
+- **Deployment:** See [deployment](deployment.md) for the single-process container and launch steps. Production secrets belong in the hosting platform's secret store.
 
 ## Governance and auditability (cross-cutting, scope expansion)
 Governance runs through every phase rather than being added at the end. The owner wants it to line up with **NIST AI RMF 1.0** (Govern / Map / Measure / Manage), its **Generative AI Profile (NIST AI 600-1)**, and **ISO/IEC 42001** (AI management system). Candidate pieces, to be confirmed at scoping:

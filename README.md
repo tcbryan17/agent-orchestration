@@ -20,7 +20,7 @@ Python 3.12 · a hand-rolled agent loop using OpenRouter Chat Completions ([ADR 
 ```
 GET /runs/{id}/events   (text/event-stream)
 ```
-Every step emits one frozen `Event` ([`events.py`](src/agent_orchestration/events.py)): which run and which parent step it belongs to, its order (`seq`) and time, the agent, the kind of step, and for model calls the model, token usage, exact `Decimal` cost and latency. Clients can render those events as a live timeline. [`replay.py`](src/agent_orchestration/replay.py) converts run events to the `{t, who, text}` format the portfolio site's replay player reads. The site currently plays an illustrative sample. Publish only an approved, reviewed export from a public preset run.
+Every step emits one frozen `Event` ([`events.py`](src/agent_orchestration/events.py)): which run and which parent step it belongs to, its order (`seq`) and time, the agent, the kind of step, and for model calls the model, token usage, exact `Decimal` cost and latency. Clients can render those events as a live timeline. [`replay.py`](src/agent_orchestration/replay.py) converts run events to the `{t, who, text}` format the portfolio site's replay player reads. The [portfolio](https://tcbryan17.github.io/#agents) plays the approved DraftKings and Flutter recording. Publish only an approved, reviewed export from a public preset run.
 
 ## Development
 ```bash
@@ -51,7 +51,10 @@ They skip any tasks with unverified filing values. See the [eval guide](evals/RE
 
 ## Public and private run history
 
-Preset runs expose progress events and approved reports. Free-text runs and full traces
+Preset runs expose progress events and approved reports. The public event stream includes
+known worker names and review verdicts. After approval, the run summary includes SEC filing
+identifiers matching forms and dates in the report. See the [deployment guide](docs/deployment.md)
+for enabling the live panel and operating the approval gate. Free-text runs and full traces
 require the run or admin bearer token, including records created before visibility was stored.
 See the [runtime security review](docs/governance/runtime-review.md) for launch considerations.
 
@@ -59,10 +62,15 @@ See the [runtime security review](docs/governance/runtime-review.md) for launch 
 
 The agent pipeline, approval gate, API, Postgres history, and eval rubric are implemented.
 The 12-task suite includes a single-agent baseline. The filing-based cases still need source
-verification before a full evaluation, and the project has no live evaluation results here.
+verification before a full evaluation, and the recorded synthetic case below covers one scenario.
 
 Use the [fiscal-period case](evals/README.md#what-the-suite-measures) to compare live
 orchestration and baseline behavior with the same fixed synthetic filings.
+
+In one recorded run both passed the answer checks. The team used 11 calls ($0.006662,
+35.30 seconds) and the single agent used 3 ($0.001340, 7.85 seconds). The team also
+passed the trace checks. In a separate challenge the reviewer caught a seeded period
+mismatch ($0.000538, 3.73 seconds). Only the team reviewer took that challenge.
 
 ### Record and review a portfolio replay
 

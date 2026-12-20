@@ -15,6 +15,19 @@ code walkthrough later. The linked guides preserve the original alternatives and
 | C12 · Eval design and prompts | [rubric.py](../src/agent_orchestration/evals/rubric.py), [systems.py](../src/agent_orchestration/evals/systems.py), [prompts](../prompts) | Use one deterministic scoring rubric for the team and the baseline, skip unverified ground truth, and keep prompt hashes for later comparisons. | A calibrated model judge, human grading, hybrid scoring, paired prompt ablations |
 | API, replay and hosting | [api.py](../src/agent_orchestration/api.py), [record_run.py](../scripts/record_run.py), [storage ADR](decisions/0005-run-history-storage.md) | Follow a run through SSE and Postgres, then verify the chain before exporting replay. Instance-local SSE and rate limits constrain deployment to one process. | Polling, WebSockets, a shared broker and limiter, an always-on Fly.io service with Neon, Render, or a managed VM |
 
+## Live demo walkthrough
+
+- Trace a preset from the portfolio’s `agents.js` through `POST /runs`, then follow
+  `_frame` and `_stream` in [api.py](../src/agent_orchestration/api.py). Explain why a
+  reconnect resumes from the last sequence number and why retrying the POST could spend twice.
+- Follow the pending and finished summaries. The browser receives fixed role and verdict
+  labels. [report_filings](../src/agent_orchestration/provenance.py) selects SEC identifiers
+  after approval. Form and date matches help a reader verify a filing, while attribution of
+  individual amounts still needs checking.
+- Compare the recorded synthetic case to the single-agent baseline. Both got the answer
+  right. What evidence would justify the team's extra calls? The separate reviewer challenge
+  measured one specific error and did not test the baseline on that challenge.
+
 ## Walkthrough plan
 
 1. Trace a preset run from `POST /runs` to the approval request, using the events and their parent IDs.
