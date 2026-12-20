@@ -8,7 +8,9 @@
 | SEC EDGAR | Source of XBRL financial data | HTTP requests with a `User-Agent` (name and contact) | `companyfacts` JSON | Requests need a descriptive User-Agent; limit 10 requests per second; fair-access policy to verify | to verify |
 | Companies House | Source of club accounts (Stage 2) | HTTP requests with the API key | Filing history and document content | Free API key sent as the Basic auth username; limit 600 requests per 5 minutes | to verify |
 | GitHub | Hosts the public repo and CI | All code and docs; secrets stored as GitHub secrets | CI results, Dependabot alerts | Repo is public (ADR 0003); never commit secrets; gitleaks scan on PRs | to verify |
-| (example) Hosting provider | Runs the demo (Phase 8) | Requests from visitors, the app and its logs | | Render or Fly, undecided | not chosen |
+| Render Free | Runs the Docker API | Visitor requests and service logs | HTTP responses and operational logs | Verify current retention, region and free-tier limits before release | HTTP and CORS verified |
+| Neon Free | Stores run history in Postgres | Run event data and database queries | Stored events and query results | Verify retention, backup and region terms before release | Schema and restricted grants verified. Render login pending |
+| GitHub Pages | Serves the portfolio | Published static files and approved replay | Portfolio and replay | Keep private run logs and credentials outside the published artifact | Approved replay published |
 
 ## Change watch
 *Record how you notice a supplier change (a model retirement, a price change, new terms). See risk R-006 in `risk-register.md`.*

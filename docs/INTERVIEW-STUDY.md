@@ -17,6 +17,14 @@ code walkthrough later. The linked guides preserve the original alternatives and
 
 ## Live demo walkthrough
 
+- Compare [process health](deployment.md#current-deployment-handoff) with dependency
+  readiness. Explain how a healthy HTTP endpoint can coexist with a failing connection
+  pool. Compare a database readiness probe with a process-only health check, especially
+  when free-tier compute wakes on demand.
+- Review why the migration owner and API use separate database roles. Contrast a pooled
+  application connection with a direct migration connection, and explain what survives a
+  Render restart and what stays in memory.
+
 - Trace a preset from the portfolio’s `agents.js` through `POST /runs`, then follow
   `_frame` and `_stream` in [api.py](../src/agent_orchestration/api.py). Explain why a
   reconnect resumes from the last sequence number and why retrying the POST could spend twice.
