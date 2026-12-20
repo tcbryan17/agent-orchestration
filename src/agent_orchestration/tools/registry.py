@@ -120,7 +120,8 @@ def calculator_tool(tool_input: dict[str, Any]) -> ToolOutcome:
         result = calculate(expression)
     except ValueError as exc:
         return ToolOutcome(str(exc), is_error=True)
-    return ToolOutcome(f"{expression} = {result.normalize():,f}")
+    value = f"{result.normalize():,f}"
+    return ToolOutcome(f"{expression} = {value}", model_content=f"Result: {value}")
 
 
 def build_table_tool(tool_input: dict[str, Any]) -> ToolOutcome:
