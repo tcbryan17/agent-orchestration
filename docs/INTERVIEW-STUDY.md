@@ -24,6 +24,10 @@ code walkthrough later. The linked guides preserve the original alternatives and
   labels. [report_filings](../src/agent_orchestration/provenance.py) selects SEC identifiers
   after approval. Form and date matches help a reader verify a filing, while attribution of
   individual amounts still needs checking.
+- In the DraftKings preset, compare exact USD amounts from SEC XBRL with year-over-year
+  rates backed by calculator events. Explain why a table heading like “USD million” does
+  not scale each cell for the figure matcher, and why an inline calculation does not
+  establish provenance. Using exact USD keeps the units explicit in the live demo.
 - Compare the recorded synthetic case to the single-agent baseline. Both got the answer
   right. What evidence would justify the team's extra calls? The separate reviewer challenge
   measured one specific error and did not test the baseline on that challenge.
