@@ -19,12 +19,16 @@ class ToolOutcome:
 
     `stop=True` marks a terminal tool such as `finish`: the loop sends the results, records
     them, and returns without another model call.
+
+    `model_content` optionally supplies a shorter presentation while `content` is recorded
+    in full for audit and provenance.
     """
 
     content: str
     is_error: bool = False
     source: dict[str, Any] = field(default_factory=dict)
     stop: bool = False
+    model_content: str | None = None
 
 
 class ToolDispatcher(Protocol):

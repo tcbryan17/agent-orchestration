@@ -9,6 +9,7 @@ import httpx2
 from agent_orchestration.tools.dispatch import bind
 from agent_orchestration.tools.edgar import EdgarClient
 from agent_orchestration.tools.registry import default_registry
+from agent_orchestration.tools.untrusted import wrap_result
 
 FIXTURE = Path(__file__).parent / "fixtures" / "edgar" / "CIK0001883685.json"
 
@@ -97,6 +98,19 @@ def test_calculator_normalises_the_result(tmp_path: Path) -> None:
     assert calc({"expression": "1000 * 100"}).content.endswith("= 100,000")  # no 1E+5
     assert calc({"expression": "1 / 0"}).is_error
     assert calc({"expression": "__import__('os')"}).is_error
+
+
+def test_calculator_keeps_long_operands_in_audit_and_returns_only_result(tmp_path: Path) -> None:
+    calc = make_registry(tmp_path)["calculator"]
+    expression = "(4767699000 - 3665393000) / 3665393000 * 100"
+    outcome = calc({"expression": expression})
+
+    assert outcome.content == f"{expression} = 30.07333729289055771100124871"
+    wrapped = wrap_result(outcome, tool_name="calculator")
+    assert 'status="ok"' in wrapped
+    assert "Result: 30.07333729289055771100124871" in wrapped
+    assert "4767699000" not in wrapped
+    assert "3665393000" not in wrapped
 
 
 def test_build_table_tool(tmp_path: Path) -> None:

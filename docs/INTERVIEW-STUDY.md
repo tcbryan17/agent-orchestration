@@ -28,6 +28,10 @@ code walkthrough later. The linked guides preserve the original alternatives and
   rates backed by calculator events. Explain why a table heading like “USD million” does
   not scale each cell for the figure matcher, and why an inline calculation does not
   establish provenance. Using exact USD keeps the units explicit in the live demo.
+- Compare the calculator's audit event with its model-facing result. In the live DraftKings
+  trace the calculator succeeded, but the analyst reported seeing `[PHONE]` in the echoed
+  operands and retried until the turn cap. Returning the result alone removes the echo, while
+  the private trace retains the expression for provenance and audit.
 - Compare the recorded synthetic case to the single-agent baseline. Both got the answer
   right. What evidence would justify the team's extra calls? The separate reviewer challenge
   measured one specific error and did not test the baseline on that challenge.

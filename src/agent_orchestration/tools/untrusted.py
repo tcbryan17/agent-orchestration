@@ -37,7 +37,8 @@ def wrap_result(outcome: ToolOutcome, *, tool_name: str) -> str:
     Guide: docs/concepts/c04-untrusted-tool-output.md
     Governance: NIST AI 600-1 information security; OWASP LLM01 prompt injection.
     """
-    content = _WRAPPER_TAG.sub(r"&lt;\1", outcome.content)
+    presented = outcome.model_content if outcome.model_content is not None else outcome.content
+    content = _WRAPPER_TAG.sub(r"&lt;\1", presented)
     status = "error" if outcome.is_error else "ok"
     if outcome.is_error:
         content = f"ERROR: {content}"
